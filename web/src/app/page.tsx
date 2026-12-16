@@ -16,7 +16,7 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-x-clip overflow-y-visible bg-gradient-to-br from-[#003c23] via-[#007747] to-[#00a560] py-3 text-white sm:py-4 lg:py-5">
+      <section className="relative overflow-x-clip overflow-y-visible bg-gradient-to-br from-[#003c23] via-[#007747] to-[#00a560] py-2 text-white sm:py-3 lg:py-4">
         <div className="pointer-events-none absolute -right-36 -top-40 h-[34rem] w-[34rem] rounded-full bg-emerald-300/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-52 -left-36 h-[34rem] w-[34rem] rounded-full bg-lime-300/10 blur-3xl" />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -39,13 +39,13 @@ export default async function HomePage() {
                 <span className="inline-flex items-center gap-2"><span className="text-xl text-lime-300" aria-hidden="true">▣</span> Secure payments</span>
               </div>
             </div>
-            <div className="relative hidden h-[230px] items-center justify-center lg:flex" aria-hidden="true">
-              <div className="absolute right-8 top-2 h-52 w-52 rounded-full bg-emerald-300/30 blur-3xl" />
+            <div className="relative hidden h-[160px] items-center justify-center lg:flex" aria-hidden="true">
+              <div className="absolute right-8 top-2 h-40 w-40 rounded-full bg-emerald-300/30 blur-3xl" />
               <div className="absolute left-2 top-5 z-10 max-w-[205px] rounded-2xl rounded-br-sm bg-white px-4 py-3 text-sm text-brand-black shadow-xl">
                 <p className="font-bold">Hi! I’m <span className="text-brand-green">Fisse</span> 👋</p>
                 <p className="mt-1 leading-5">What do you need help with today?</p>
               </div>
-              <svg className="absolute bottom-0 right-2 h-[230px] w-[270px] drop-shadow-2xl" viewBox="0 0 280 240" fill="none">
+              <svg className="absolute bottom-0 right-2 h-[160px] w-[187px] drop-shadow-2xl" viewBox="0 0 280 240" fill="none">
                 <defs>
                   <linearGradient id="fisse-shell" x1="88" y1="30" x2="221" y2="230" gradientUnits="userSpaceOnUse">
                     <stop stopColor="#fff" />
@@ -70,15 +70,15 @@ export default async function HomePage() {
               </svg>
             </div>
           </div>
-          <div className="mt-3 sm:mt-4">
+          <div className="mt-2">
             <HomeSearchExperience />
           </div>
         </div>
       </section>
 
       {/* Trust Badges */}
-      <section className="bg-white pb-12 pt-10 sm:pb-16 sm:pt-14">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 sm:px-6 min-[380px]:grid-cols-2 md:grid-cols-4 lg:px-8">
+      <section className="bg-white pb-2 pt-4 sm:pb-3 sm:pt-4">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-3 gap-y-4 px-4 sm:gap-5 sm:px-6 md:grid-cols-4 lg:px-8">
           {[
             { icon: '✓', title: 'Verified profiles', text: 'Know who you are hiring' },
             { icon: '★', title: 'Real customer reviews', text: 'Compare past experiences' },
@@ -97,7 +97,7 @@ export default async function HomePage() {
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="py-20">
+      <section id="how-it-works" className="pb-16 pt-4 sm:pt-6">
         <div className="max-w-7xl mx-auto px-4">
           <h2 className="text-3xl md:text-4xl font-bold text-center mb-4">How KorrectNG Works</h2>
           <p className="text-brand-gray text-center mb-14 max-w-2xl mx-auto">
