@@ -9,22 +9,22 @@ interface Rule {
   merchantCategory?: string;
   label: string;
   solutions: string[];
-  needsProfessional: boolean;
+  diyPossible: boolean;
   needsMerchant: boolean;
 }
 
 const RULES: Rule[] = [
   {
-    keywords: ['wire', 'wiring', 'spark', 'socket', 'light', 'electric', 'power', 'current', 'trip', 'breaker', 'switch', 'burning smell'],
+    keywords: ['wire', 'wiring', 'spark', 'sparks', 'sparking', 'socket', 'light', 'electric', 'electrical', 'electricity', 'power', 'current', 'trip', 'breaker', 'switch', 'burning smell'],
     trade: 'electrician',
     merchantCategory: 'electrical',
     label: 'Electrical issue',
     solutions: [
-      'Switch off power at the main breaker if it is safe to do so.',
-      'Keep people away from exposed wires, water, or a sparking socket.',
-      'A licensed electrician should inspect the fault before the power is restored.',
+      'If it is safe, switch off power at the main breaker without touching the affected equipment.',
+      'Keep people away from exposed wires, water, sparks, or a burning smell.',
+      'Do not attempt to open or repair electrical equipment. Contact a qualified electrician.',
     ],
-    needsProfessional: true,
+    diyPossible: false,
     needsMerchant: false,
   },
   {
@@ -33,11 +33,11 @@ const RULES: Rule[] = [
     merchantCategory: 'plumbing',
     label: 'Plumbing issue',
     solutions: [
-      'Turn off the nearest isolation valve or the main water valve if the leak is active.',
-      'Move valuables away from water and avoid electrical equipment near the leak.',
-      'A plumber should diagnose the source and check hidden pipe damage.',
+      'If safe, turn off the nearest water valve and move belongings away from the leak.',
+      'Keep water away from electrical outlets and equipment.',
+      'Do not loosen fittings or open walls. If the leak continues after shutting off the water, contact a plumber.',
     ],
-    needsProfessional: true,
+    diyPossible: true,
     needsMerchant: false,
   },
   {
@@ -47,49 +47,49 @@ const RULES: Rule[] = [
     label: 'Air conditioning issue',
     solutions: [
       'Turn off the unit if you hear grinding or smell burning.',
-      'Clean or replace an accessible filter only if the unit is switched off.',
-      'An AC technician can test airflow, refrigerant pressure, and electrical components.',
+      'Check that the thermostat is set correctly and the air vents are not blocked.',
+      'If the manual describes a user-accessible filter, switch the unit off before checking or cleaning it. Do not open the unit.',
     ],
-    needsProfessional: true,
+    diyPossible: true,
     needsMerchant: false,
   },
   {
-    keywords: ['car', 'vehicle', 'engine', 'brake', 'battery', 'gear', 'mechanic', 'tyre', 'tire'],
+    keywords: ['car', 'vehicle', 'engine', 'brake', 'car battery', 'vehicle battery', 'gear', 'mechanic', 'tyre', 'tire'],
     trade: 'mechanic',
     merchantCategory: 'automotive',
     label: 'Vehicle issue',
     solutions: [
       'Do not continue driving if there are brake, steering, overheating, or warning-light symptoms.',
       'Move to a safe location and switch off the engine.',
-      'A mechanic can diagnose the fault and estimate parts and labor.',
+      'Do not work under the vehicle or attempt repairs near hot or moving parts. Contact a qualified mechanic.',
     ],
-    needsProfessional: true,
+    diyPossible: false,
     needsMerchant: false,
   },
   {
-    keywords: ['generator', 'fuel', 'diesel', 'power outage', 'inverter'],
+    keywords: ['generator', 'fuel', 'diesel', 'power outage'],
     trade: 'generator-tech',
     merchantCategory: 'tools',
     label: 'Generator or backup power issue',
     solutions: [
       'Switch off the generator and keep it outdoors or in a ventilated area.',
       'Never refuel or repair a hot generator.',
-      'A generator technician can inspect fuel delivery, ignition, and load handling.',
+      'Keep away from fuel leaks, smoke, and damaged wiring. Contact a qualified generator technician.',
     ],
-    needsProfessional: true,
+    diyPossible: false,
     needsMerchant: false,
   },
   {
-    keywords: ['phone', 'screen', 'battery', 'charger', 'charging port', 'smartphone'],
+    keywords: ['phone', 'screen', 'phone battery', 'charger', 'charging port', 'smartphone'],
     trade: 'phone-repair',
     merchantCategory: 'phone-parts',
     label: 'Phone repair issue',
     solutions: [
-      'Back up important data and stop charging if the phone is hot or swollen.',
-      'Do not attempt to open a swollen battery.',
-      'A phone repair specialist can test the board, battery, and charging port.',
+      'If the phone is cool and undamaged, try a known-working compatible cable and charger.',
+      'Stop charging immediately if the phone is hot, swollen, smoking, or smells unusual.',
+      'Do not open the phone or insert anything into its charging port. Contact a phone repair specialist if the issue continues.',
     ],
-    needsProfessional: true,
+    diyPossible: true,
     needsMerchant: false,
   },
   {
@@ -98,24 +98,24 @@ const RULES: Rule[] = [
     merchantCategory: 'building-materials',
     label: 'Building or materials need',
     solutions: [
-      'Measure the area and list the required materials before purchasing.',
-      'Ask the merchant for quality, delivery, and return terms.',
-      'Use a verified professional for installation or structural work.',
+      'Measure the area and write down what you want to build or repair.',
+      'Compare material specifications, delivery costs, and return terms before purchasing.',
+      'For structural, electrical, or other specialist work, ask a qualified professional to assess the job.',
     ],
-    needsProfessional: true,
+    diyPossible: true,
     needsMerchant: true,
   },
   {
-    keywords: ['solar', 'panel', 'battery bank', 'inverter'],
+    keywords: ['solar', 'solar panel', 'solar panels', 'photovoltaic'],
     trade: 'solar-installer',
     merchantCategory: 'electrical',
     label: 'Solar power issue',
     solutions: [
-      'Stop using the system if there is burning, arcing, or damaged battery swelling.',
-      'Check panels only after isolating the inverter, following manufacturer guidance.',
-      'A solar installer can test voltage, connections, batteries, and load capacity.',
+      'Stop using the system if you notice burning, arcing, smoke, or a swollen battery.',
+      'Do not touch wiring, panels, batteries, or the inverter.',
+      'Keep people away from the equipment and contact a qualified solar installer.',
     ],
-    needsProfessional: true,
+    diyPossible: false,
     needsMerchant: false,
   },
 ];
@@ -129,16 +129,35 @@ const EMERGENCY_KEYWORDS = [
   'electric shock',
   'flood',
   'live wire',
+  'swollen battery',
+  'battery swelling',
+  'arcing',
+  'sewage',
+  'toilet overflow',
+  'overheating',
 ];
+
+function matchesKeyword(text: string, keyword: string) {
+  const phrase = keyword
+    .split(/\s+/)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('\\s+');
+  return new RegExp(`(?:^|\\W)${phrase}(?:$|\\W)`, 'i').test(text);
+}
 
 function classify(text: string) {
   const normalized = text.toLowerCase();
+  const solarRule = RULES.find((rule) => rule.label === 'Solar power issue');
+  if (solarRule && ['solar', 'solar panel', 'solar panels', 'photovoltaic'].some((keyword) => matchesKeyword(normalized, keyword))) {
+    return solarRule;
+  }
+
   let best: Rule | undefined;
   let bestScore = 0;
 
   for (const rule of RULES) {
     const score = rule.keywords.reduce(
-      (total, keyword) => total + (normalized.includes(keyword) ? 1 : 0),
+      (total, keyword) => total + (matchesKeyword(normalized, keyword) ? 1 : 0),
       0
     );
     if (score > bestScore) {
@@ -152,13 +171,45 @@ function classify(text: string) {
     merchantCategory: undefined,
     label: 'General problem',
     solutions: [
-      'Describe the issue clearly and note when it started.',
-      'Avoid unsafe attempts at repair, especially around fire, water, or electricity.',
-      'A verified professional can inspect the problem and provide a quote.',
+      'Check only visible controls or settings that you normally use.',
+      'Note when the problem started and any changes you noticed.',
+      'Do not open equipment or touch anything hot, wet, sparking, or damaged.',
     ],
-    needsProfessional: true,
+    diyPossible: true,
     needsMerchant: false,
   } as Rule;
+}
+
+function getSolarSolutions(text: string) {
+  if (matchesKeyword(text, 'error') || matchesKeyword(text, 'fault code') || matchesKeyword(text, 'warning')) {
+    return [
+      'Note the exact warning or error code shown and when it first appeared; do not reset or open the equipment.',
+      'Do not touch or disconnect solar panels, wiring, batteries, or the inverter.',
+      'Share the displayed code with a qualified solar installer so they can diagnose the fault safely.',
+    ];
+  }
+
+  if (matchesKeyword(text, 'not charging') || matchesKeyword(text, 'battery')) {
+    return [
+      'Note whether the inverter display says the battery is charging and when you first noticed the change.',
+      'Do not touch battery terminals, wiring, panels, or the inverter.',
+      'A qualified solar installer can test the system safely.',
+    ];
+  }
+
+  if (matchesKeyword(text, 'no power') || matchesKeyword(text, 'power outage') || matchesKeyword(text, 'not working')) {
+    return [
+      'Without opening any panels or equipment, note whether power is out across the property or only on the solar supply.',
+      'Do not touch or disconnect solar panels, wiring, batteries, or the inverter.',
+      'Share what stopped working and when with a qualified solar installer.',
+    ];
+  }
+
+  return [
+    'Solar system faults can have different causes. Note whether you have no power, a warning on the inverter, or a battery that is not charging.',
+    'Do not touch or disconnect solar panels, wiring, batteries, or the inverter, and do not attempt to isolate or reset the system.',
+    'If you notice smoke, arcing, unusual heat, or a swollen battery, move away and seek urgent help; otherwise contact a qualified solar installer.',
+  ];
 }
 
 router.post('/assist', async (req, res, next) => {
@@ -166,6 +217,7 @@ router.post('/assist', async (req, res, next) => {
     const problem = typeof req.body?.problem === 'string' ? req.body.problem.trim().slice(0, 500) : '';
     const symptoms = typeof req.body?.symptoms === 'string' ? req.body.symptoms.trim().slice(0, 500) : '';
     const location = typeof req.body?.location === 'string' ? req.body.location.trim().slice(0, 100) : '';
+    const findProfessionals = req.body?.findProfessionals === true;
 
     if (!problem) {
       return res.status(400).json({ success: false, error: 'Please describe the problem.' });
@@ -174,40 +226,54 @@ router.post('/assist', async (req, res, next) => {
     const rule = classify(`${problem} ${symptoms}`);
     const normalized = `${problem} ${symptoms}`.toLowerCase();
     const emergency = EMERGENCY_KEYWORDS.some((keyword) => normalized.includes(keyword));
+    const solutions = rule.label === 'Solar power issue' ? getSolarSolutions(normalized) : rule.solutions;
+    const artisans: any[] = [];
+    const merchants: any[] = [];
 
-    const artisanFilter: any = {
-      isPublished: true,
-      verificationStatus: 'approved',
-    };
-    if (rule.trade) artisanFilter.trade = rule.trade;
-    if (location) artisanFilter.location = { $regex: location, $options: 'i' };
-
-    const artisanLimit = emergency ? 2 : 4;
-    const artisans = rule.trade
-      ? await ArtisanProfile.find(artisanFilter)
-          .sort({ averageRating: -1, totalReviews: -1, trustScore: -1 })
-          .limit(artisanLimit)
-          .populate('user', 'firstName lastName avatar')
-      : [];
-
-    let merchants: any[] = [];
-    if (rule.needsMerchant && rule.merchantCategory) {
-      const merchantFilter: any = {
+    if (findProfessionals) {
+      const artisanFilter: any = {
         isPublished: true,
         verificationStatus: 'approved',
       };
-      merchantFilter.category = rule.merchantCategory;
-      if (location) merchantFilter.location = { $regex: location, $options: 'i' };
+      if (rule.trade) artisanFilter.trade = rule.trade;
+      if (location) artisanFilter.location = { $regex: location, $options: 'i' };
 
-      merchants = await MerchantProfile.find(merchantFilter)
-        .sort({ averageRating: -1, totalReviews: -1, trustScore: -1 })
-        .limit(3)
-        .populate('user', 'firstName lastName avatar');
+      const artisanLimit = emergency ? 2 : 4;
+      if (rule.trade) {
+        artisans.push(
+          ...(await ArtisanProfile.find(artisanFilter)
+            .sort({ averageRating: -1, totalReviews: -1, trustScore: -1 })
+            .limit(artisanLimit)
+            .populate('user', 'firstName lastName avatar'))
+        );
+      }
+
+      if (rule.needsMerchant && rule.merchantCategory) {
+        const merchantFilter: any = {
+          isPublished: true,
+          verificationStatus: 'approved',
+        };
+        merchantFilter.category = rule.merchantCategory;
+        if (location) merchantFilter.location = { $regex: location, $options: 'i' };
+
+        merchants.push(
+          ...(await MerchantProfile.find(merchantFilter)
+            .sort({ averageRating: -1, totalReviews: -1, trustScore: -1 })
+            .limit(3)
+            .populate('user', 'firstName lastName avatar'))
+        );
+      }
     }
 
     const message = emergency
-      ? `This sounds urgent or potentially unsafe. Please leave the area, stop using the affected equipment, and contact emergency services or a qualified responder if there is immediate danger.`
-      : `Based on what you described, this looks like ${rule.label.toLowerCase()}.`;
+      ? 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.'
+      : findProfessionals
+        ? `Here are verified options for the possible ${rule.label.toLowerCase()} you described.`
+        : rule.label === 'Solar power issue'
+          ? 'Solar faults can have several causes, and this description is not enough to identify one. Avoid electrical checks and share the observed symptom with a qualified installer.'
+        : rule.diyPossible
+          ? `Your description may involve ${rule.label.toLowerCase()}. I cannot confirm the cause from a description alone, but these are safe checks to try.`
+          : `Your description may involve ${rule.label.toLowerCase()}. It is safest to avoid attempting repairs yourself.`;
 
     res.status(200).json({
       success: true,
@@ -216,8 +282,9 @@ router.post('/assist', async (req, res, next) => {
         trade: rule.trade,
         merchantCategory: rule.merchantCategory,
         emergency,
+        diyPossible: rule.diyPossible && !emergency,
         message,
-        solutions: rule.solutions,
+        solutions,
         artisans,
         merchants,
       },

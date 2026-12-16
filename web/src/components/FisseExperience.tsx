@@ -21,6 +21,7 @@ interface FisseResult {
   trade?: string;
   merchantCategory?: string;
   emergency: boolean;
+  diyPossible: boolean;
   message: string;
   solutions: string[];
   artisans: Recommendation[];
@@ -44,12 +45,13 @@ const QUICK_PROBLEMS = [
 export default function FisseExperience({ compact = false, autoOpen = false, dense = false }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(!compact || autoOpen);
-  const [step, setStep] = useState<'problem' | 'symptoms' | 'location' | 'result'>('problem');
+  const [step, setStep] = useState<'problem' | 'symptoms' | 'location' | 'result' | 'resolved'>('problem');
   const [problem, setProblem] = useState('');
   const [symptoms, setSymptoms] = useState('');
   const [location, setLocation] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<FisseResult | null>(null);
+  const [professionalsRequested, setProfessionalsRequested] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -73,9 +75,24 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     submitProblem(problem);
   };
 
-  const submitSymptoms = (event: FormEvent) => {
+  const submitSymptoms = async (event: FormEvent) => {
     event.preventDefault();
-    setStep('location');
+    setLoading(true);
+    setError('');
+    try {
+      const response = await apiFetch<FisseResult>('/fisse/assist', {
+        method: 'POST',
+        body: JSON.stringify({ problem, symptoms }),
+      });
+      if (!response.data) throw new Error('Fisse could not prepare safe next steps.');
+      setResult(response.data);
+      setProfessionalsRequested(false);
+      setStep('result');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Fisse could not prepare safe next steps.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const getRecommendations = async (event: FormEvent) => {
@@ -85,10 +102,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem, symptoms, location }),
+        body: JSON.stringify({ problem, symptoms, location, findProfessionals: true }),
       });
       if (!response.data) throw new Error('Fisse could not prepare a recommendation.');
       setResult(response.data);
+      setProfessionalsRequested(true);
       setStep('result');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Fisse could not prepare a recommendation.');
@@ -103,6 +121,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setSymptoms('');
     setLocation('');
     setResult(null);
+    setProfessionalsRequested(false);
     setError('');
   };
 
@@ -146,8 +165,8 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
         {step !== 'result' && !dense && (
           <div className={`rounded-2xl rounded-tl-md bg-brand-light-gray ${dense ? 'mb-3 px-3 py-2 text-xs leading-5' : 'mb-5 px-4 py-3 text-sm leading-6'}`}>
             {step === 'problem' && 'Hi, I’m Fisse. What problem would you like help solving?'}
-            {step === 'symptoms' && 'Thanks. What symptoms are you noticing, or what happens when you use it?'}
-            {step === 'location' && 'Almost done. Where are you, so I can find the nearest verified options?'}
+            {step === 'symptoms' && 'Thanks. What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.'}
+            {step === 'location' && 'If the checks did not fix it, where are you? I’ll look for nearby verified professionals.'}
           </div>
         )}
 
@@ -194,9 +213,10 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
             {problem && <div className="mb-3 ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-brand-green px-4 py-3 text-sm text-white">{problem}</div>}
             <div className="flex gap-2 rounded-2xl border border-gray-200 p-2 focus-within:border-brand-green">
               <input ref={inputRef} value={symptoms} onChange={(event) => setSymptoms(event.target.value)} placeholder="Examples: started yesterday, noisy, not turning on..." className="min-w-0 flex-1 px-3 text-sm outline-none" maxLength={500} />
-              <button type="submit" className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white">Continue</button>
+              <button type="submit" disabled={loading} className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{loading ? 'Checking...' : 'Get safe steps'}</button>
             </div>
             <button type="button" onClick={() => setStep('problem')} className="mt-3 text-xs font-semibold text-brand-gray hover:text-brand-green">Change problem</button>
+            {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
           </form>
         )}
 
@@ -205,13 +225,13 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
             {problem && <div className="mb-2 ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-brand-green px-4 py-3 text-sm text-white">{problem}</div>}
             {symptoms && <div className="mb-3 ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-brand-green/90 px-4 py-3 text-sm text-white">{symptoms}</div>}
             <label htmlFor="fisse-location" className="sr-only">Your location</label>
-            <input ref={inputRef} id="fisse-location" list="fisse-locations" value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Type your city or area" className="mb-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-brand-green" maxLength={100} />
+            <input ref={inputRef} id="fisse-location" list="fisse-locations" value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Type your city or area" className="mb-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-brand-green" maxLength={100} required />
             <datalist id="fisse-locations">
               {LOCATIONS.map((item) => <option key={item} value={item} />)}
             </datalist>
             {error && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
             <button type="submit" disabled={loading} className="w-full rounded-xl bg-brand-green px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-              {loading ? 'Fisse is checking...' : 'Find help'}
+              {loading ? 'Finding professionals...' : 'Find a professional'}
             </button>
           </form>
         )}
@@ -221,7 +241,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
             <div className={`mb-4 rounded-2xl px-4 py-3 text-sm leading-6 ${result.emergency ? 'bg-red-50 text-red-800' : 'bg-brand-light-gray'}`}>
               {result.message}
             </div>
-            <h3 className="mb-2 text-sm font-bold">What to do now</h3>
+            <h3 className="mb-2 text-sm font-bold">{result.diyPossible ? 'Safe DIY checks to try' : 'Safety steps'}</h3>
             <ul className="mb-5 space-y-2">
               {result.solutions.map((solution) => (
                 <li key={solution} className="flex gap-2 text-sm leading-5">
@@ -230,6 +250,31 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                 </li>
               ))}
             </ul>
+
+            {!professionalsRequested && (
+              <div className="mb-5 rounded-2xl border border-brand-green/15 bg-emerald-50 p-4">
+                {result.diyPossible ? (
+                  <>
+                    <p className="mb-3 text-sm font-bold">Did that fix the problem?</p>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <button type="button" onClick={() => setStep('resolved')} className="flex-1 rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
+                        Yes, it’s fixed
+                      </button>
+                      <button type="button" onClick={() => setStep('location')} className="flex-1 rounded-xl border border-brand-green px-3 py-2.5 text-sm font-bold text-brand-green">
+                        No, find a professional
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="mb-3 text-sm font-bold">This may need a skilled professional.</p>
+                    <button type="button" onClick={() => setStep('location')} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
+                      Find a professional
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
 
             {result.artisans.length > 0 && (
               <div className="mb-4">
@@ -265,13 +310,22 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
               </div>
             )}
 
-            {result.artisans.length === 0 && result.merchants.length === 0 && (
+            {professionalsRequested && result.artisans.length === 0 && result.merchants.length === 0 && (
               <button type="button" onClick={() => router.push(result.trade ? `/search?trade=${encodeURIComponent(result.trade)}${location ? `&location=${encodeURIComponent(location)}` : ''}` : '/search')} className="mb-4 w-full rounded-xl border border-brand-green px-4 py-3 text-sm font-bold text-brand-green">
                 Search all matching options
               </button>
             )}
 
             <button type="button" onClick={reset} className="w-full text-center text-xs font-bold text-brand-gray hover:text-brand-green">Start a new problem</button>
+          </div>
+        )}
+
+        {step === 'resolved' && (
+          <div className="rounded-2xl bg-emerald-50 px-4 py-5 text-center">
+            <div className="mb-2 text-2xl text-brand-green" aria-hidden="true">✓</div>
+            <h3 className="mb-2 font-bold">Glad you got it sorted!</h3>
+            <p className="mb-4 text-sm text-brand-gray">If the problem returns or you want a professional, Fisse can help you find one.</p>
+            <button type="button" onClick={reset} className="rounded-xl bg-brand-green px-4 py-2.5 text-sm font-bold text-white">Start a new problem</button>
           </div>
         )}
       </div>

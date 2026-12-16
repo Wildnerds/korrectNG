@@ -104,6 +104,9 @@ importers:
       '@types/express-mongo-sanitize':
         specifier: ^1.3.2
         version: 1.3.2
+      '@types/jest':
+        specifier: 29.5.14
+        version: 29.5.14
       '@types/jsonwebtoken':
         specifier: ^9.0.5
         version: 9.0.10
