@@ -13,6 +13,7 @@ const GoogleSignInButton = dynamic(
   () => import('@/components/GoogleSignInButton').then(mod => mod.GoogleSignInButton),
   { ssr: false, loading: () => <div className="h-10 bg-gray-100 rounded animate-pulse" /> }
 );
+const googleSignInEnabled = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 
 export default function LoginPage() {
   const router = useRouter();
@@ -52,7 +53,7 @@ export default function LoginPage() {
         )}
 
         {/* Role selector for new Google users */}
-        {showRoleSelector && (
+        {googleSignInEnabled && showRoleSelector && (
           <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-800 mb-3 font-medium">
               First time signing in with Google? Select your account type:
@@ -96,33 +97,38 @@ export default function LoginPage() {
         )}
 
         {/* Google Sign-in */}
-        <GoogleSignInButton
-          onSuccess={(user, token) => {
-            Cookies.set('token', token, { expires: 30, path: '/' });
-            refreshUser();
-            // Redirect based on role
-            if (user.role === 'artisan') {
-              router.push('/dashboard/artisan');
-            } else if (user.role === 'merchant') {
-              router.push('/dashboard/merchant');
-            } else {
-              router.push('/');
-            }
-          }}
-          onError={(errorMsg) => setError(errorMsg)}
-          role={selectedRole}
-          text="signin_with"
-        />
-
-        {/* Toggle for first-time users */}
-        {!showRoleSelector && (
-          <button
-            type="button"
-            onClick={() => setShowRoleSelector(true)}
-            className="w-full mt-2 text-sm text-brand-green hover:underline"
-          >
-            First time with Google? Click here to choose account type
-          </button>
+        {googleSignInEnabled ? (
+          <>
+            <GoogleSignInButton
+              onSuccess={(user, token) => {
+                Cookies.set('token', token, { expires: 30, path: '/' });
+                refreshUser();
+                if (user.role === 'artisan') {
+                  router.push('/dashboard/artisan');
+                } else if (user.role === 'merchant') {
+                  router.push('/dashboard/merchant');
+                } else {
+                  router.push('/');
+                }
+              }}
+              onError={(errorMsg) => setError(errorMsg)}
+              role={selectedRole}
+              text="signin_with"
+            />
+            {!showRoleSelector && (
+              <button
+                type="button"
+                onClick={() => setShowRoleSelector(true)}
+                className="w-full mt-2 text-sm text-brand-green hover:underline"
+              >
+                First time with Google? Click here to choose account type
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="rounded-md bg-gray-50 px-3 py-2 text-center text-sm text-brand-gray">
+            Google sign-in isn&apos;t configured here. Use your email and password.
+          </p>
         )}
 
         {/* Divider */}

@@ -56,6 +56,10 @@ export default function Navbar() {
             <Link href="/shop" className="text-brand-black hover:text-brand-green font-medium">
               Shop Materials
             </Link>
+            <Link href="/#fisse" className="inline-flex items-center gap-2 text-brand-black hover:text-brand-green font-medium">
+              Ask Fisse
+              <span className="rounded-full bg-brand-green px-2 py-0.5 text-xs font-bold text-white">AI</span>
+            </Link>
           </div>
 
           <div className="hidden md:flex items-center gap-4">
@@ -134,6 +138,10 @@ export default function Navbar() {
               </Link>
               <Link href="/shop" className="px-4 py-3 text-brand-black hover:text-brand-green hover:bg-gray-50 font-medium min-h-[44px] flex items-center">
                 Shop Materials
+              </Link>
+              <Link href="/#fisse" className="px-4 py-3 text-brand-black hover:text-brand-green hover:bg-gray-50 font-medium min-h-[44px] flex items-center gap-2">
+                Ask Fisse
+                <span className="rounded-full bg-brand-green px-2 py-0.5 text-xs font-bold text-white">AI</span>
               </Link>
               {user ? (
                 <>

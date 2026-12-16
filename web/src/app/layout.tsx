@@ -8,6 +8,7 @@ import { PWAUpdatePrompt } from '@/components/PWAUpdatePrompt';
 import { ToastProvider } from '@/components/Toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { GoogleOAuthWrapper } from '@/components/GoogleOAuthWrapper';
+import FisseLauncher from '@/components/FisseLauncher';
 
 export const viewport: Viewport = {
   themeColor: '#22C55E',
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Footer />
               <InstallPrompt />
               <PWAUpdatePrompt />
+              <FisseLauncher />
             </ToastProvider>
           </AuthProvider>
         </GoogleOAuthWrapper>

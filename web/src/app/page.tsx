@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { Suspense } from 'react';
-import SearchBox from '@/components/SearchBox';
+import HomeSearchExperience from '@/components/HomeSearchExperience';
 import ArtisanCard from '@/components/ArtisanCard';
 import { serverFetch } from '@/lib/api';
 import type { ArtisanProfile } from '@korrectng/shared';
@@ -17,46 +16,83 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="bg-gradient-to-br from-brand-green to-brand-green-dark text-white py-20 md:py-28 relative z-20 overflow-visible">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-6 leading-tight">
-            Find Verified Skilled Professionals You Can Trust
-          </h1>
-          <p className="text-lg md:text-xl mb-10 opacity-90 max-w-2xl mx-auto">
-            Mechanics, Electricians, Plumbers, AC Technicians - All Verified. All Accountable.
-          </p>
-          <Suspense fallback={<div className="h-40 bg-white/10 rounded-2xl animate-pulse max-w-4xl mx-auto" />}>
-            <SearchBox />
-          </Suspense>
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#003c23] via-[#007747] to-[#00a560] py-3 text-white sm:py-4 lg:py-5">
+        <div className="pointer-events-none absolute -right-36 -top-40 h-[34rem] w-[34rem] rounded-full bg-emerald-300/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-52 -left-36 h-[34rem] w-[34rem] rounded-full bg-lime-300/10 blur-3xl" />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-2 lg:grid-cols-[1.08fr_.92fr] lg:gap-4">
+            <div className="relative z-10">
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-lime-300/60 bg-emerald-950/25 px-3 py-1 text-xs font-semibold text-emerald-50 sm:mb-3 sm:text-sm">
+                <span className="text-lg text-yellow-300" aria-hidden="true">✦</span>
+                Powered by Fisse AI
+              </div>
+              <h1 className="font-extrabold leading-[1.02] tracking-tight">
+                <span className="block text-4xl sm:text-5xl xl:text-6xl">Ask Fisse.</span>
+                <span className="block text-2xl text-lime-300 sm:text-3xl xl:text-4xl">Find the Right Professional.</span>
+              </h1>
+              <p className="mt-2 max-w-xl text-sm leading-5 text-emerald-50 sm:mt-3 sm:text-base sm:leading-6">
+                Get smart recommendations, compare quotes, and book trusted professionals — all in one place.
+              </p>
+              <div className="mt-3 hidden flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-white/95 sm:flex sm:text-sm">
+                <span className="inline-flex items-center gap-2"><span className="text-xl text-lime-300" aria-hidden="true">✓</span> Verified professionals</span>
+                <span className="inline-flex items-center gap-2"><span className="text-xl text-yellow-300" aria-hidden="true">⚡</span> Instant recommendations</span>
+                <span className="inline-flex items-center gap-2"><span className="text-xl text-lime-300" aria-hidden="true">▣</span> Secure payments</span>
+              </div>
+            </div>
+            <div className="relative hidden h-[230px] items-center justify-center lg:flex" aria-hidden="true">
+              <div className="absolute right-8 top-2 h-52 w-52 rounded-full bg-emerald-300/30 blur-3xl" />
+              <div className="absolute left-2 top-5 z-10 max-w-[205px] rounded-2xl rounded-br-sm bg-white px-4 py-3 text-sm text-brand-black shadow-xl">
+                <p className="font-bold">Hi! I’m <span className="text-brand-green">Fisse</span> 👋</p>
+                <p className="mt-1 leading-5">What do you need help with today?</p>
+              </div>
+              <svg className="absolute bottom-0 right-2 h-[230px] w-[270px] drop-shadow-2xl" viewBox="0 0 280 240" fill="none">
+                <defs>
+                  <linearGradient id="fisse-shell" x1="88" y1="30" x2="221" y2="230" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#fff" />
+                    <stop offset="1" stopColor="#bde9dc" />
+                  </linearGradient>
+                  <linearGradient id="fisse-trim" x1="45" y1="80" x2="242" y2="180" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#a5ffce" />
+                    <stop offset="1" stopColor="#00a55f" />
+                  </linearGradient>
+                </defs>
+                <ellipse cx="166" cy="228" rx="82" ry="10" fill="#003d28" fillOpacity=".35" />
+                <path d="M95 171c-19-9-33-19-48-33-8-7-17 4-10 12 16 19 29 32 52 43" fill="url(#fisse-shell)" stroke="#d8fff0" strokeWidth="5" strokeLinecap="round" />
+                <path d="M124 165c-7 12-10 25-10 42v19h112v-29c0-24-15-43-37-49" fill="url(#fisse-shell)" stroke="#d8fff0" strokeWidth="4" />
+                <path d="M146 173h49" stroke="#00a55f" strokeWidth="7" strokeLinecap="round" />
+                <path d="M155 190l14-13 12 13" stroke="#f59e0b" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+                <rect x="69" y="27" width="174" height="135" rx="52" fill="url(#fisse-shell)" stroke="#d8fff0" strokeWidth="4" />
+                <rect x="52" y="65" width="25" height="56" rx="12" fill="url(#fisse-trim)" />
+                <rect x="235" y="65" width="25" height="56" rx="12" fill="url(#fisse-trim)" />
+                <rect x="87" y="49" width="138" height="93" rx="42" fill="#061a1f" />
+                <path d="M113 91c0-9 7-16 16-16s16 7 16 16m24 0c0-9 7-16 16-16s16 7 16 16m-67 13c6 9 14 13 23 13s17-4 23-13" stroke="#12e6a3" strokeWidth="8" strokeLinecap="round" />
+                <circle cx="64" cy="151" r="13" fill="url(#fisse-shell)" />
+              </svg>
+            </div>
+          </div>
+          <div className="mt-3 sm:mt-4">
+            <HomeSearchExperience />
+          </div>
         </div>
       </section>
 
       {/* Trust Badges */}
-      <section className="py-12 sm:py-16 bg-brand-light-gray">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 md:gap-8">
-            <div className="bg-white rounded-xl p-5 sm:p-8 text-center">
-              <div className="text-4xl sm:text-5xl mb-3 sm:mb-4">&#10003;</div>
-              <h3 className="text-brand-green font-bold text-base sm:text-lg mb-2">500+ Verified Professionals</h3>
-              <p className="text-brand-gray text-xs sm:text-sm">
-                Every professional verified with background checks and skills tests
-              </p>
+      <section className="bg-white pb-12 pt-10 sm:pb-16 sm:pt-14">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 sm:px-6 min-[380px]:grid-cols-2 md:grid-cols-4 lg:px-8">
+          {[
+            { icon: '✓', title: 'Verified profiles', text: 'Know who you are hiring' },
+            { icon: '★', title: 'Real customer reviews', text: 'Compare past experiences' },
+            { icon: '◇', title: 'Secure transactions', text: 'Escrow protection on-platform' },
+            { icon: '⌂', title: 'Local professionals', text: 'Find help in your area' },
+          ].map((item) => (
+            <div key={item.title} className="flex min-w-0 items-center gap-3 border-gray-200 px-2 sm:border-r last:border-r-0 sm:px-5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-2xl font-bold text-brand-green" aria-hidden="true">{item.icon}</span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-brand-black sm:text-base">{item.title}</h2>
+                <p className="mt-1 text-xs text-brand-gray sm:text-sm">{item.text}</p>
+              </div>
             </div>
-            <div className="bg-white rounded-xl p-5 sm:p-8 text-center">
-              <div className="text-4xl sm:text-5xl mb-3 sm:mb-4">&#11088;</div>
-              <h3 className="text-brand-green font-bold text-base sm:text-lg mb-2">4.8 Average Rating</h3>
-              <p className="text-brand-gray text-xs sm:text-sm">
-                Real reviews from real customers just like you
-              </p>
-            </div>
-            <div className="bg-white rounded-xl p-5 sm:p-8 text-center">
-              <div className="text-4xl sm:text-5xl mb-3 sm:mb-4">&#128737;&#65039;</div>
-              <h3 className="text-brand-green font-bold text-base sm:text-lg mb-2">Platform Protection</h3>
-              <p className="text-brand-gray text-xs sm:text-sm">
-                Pay through KorrectNG for escrow protection and issue resolution
-              </p>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 

@@ -71,6 +71,7 @@ npm run dev:mobile
 ## Features
 
 ### For Customers
+- Ask Fisse, the AI-first problem assistant, for guided diagnosis and matched professional or merchant recommendations
 - Search verified artisans by trade and location
 - View artisan profiles with ratings and reviews
 - WhatsApp click-to-chat integration

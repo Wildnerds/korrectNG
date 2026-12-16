@@ -5,3 +5,8 @@ packages:
   - 'backend'
   - 'web'
   - 'mobile'
+
+onlyBuiltDependencies:
+  - esbuild
+  - mongodb-memory-server
+  - sharp

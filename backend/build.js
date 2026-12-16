@@ -1,7 +1,7 @@
-const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { globSync } = require('glob');
+const esbuild = require('esbuild');
 
 const srcDir = path.join(__dirname, 'src');
 const distDir = path.join(__dirname, 'dist');
@@ -23,11 +23,13 @@ if (tsFiles.length === 0) {
 
 // Use esbuild for fast transpilation
 try {
-  const filesArg = tsFiles.join(' ');
-  execSync(
-    `npx esbuild ${filesArg} --outdir=dist --platform=node --format=cjs --target=node18`,
-    { stdio: 'inherit', cwd: __dirname }
-  );
+  esbuild.buildSync({
+    entryPoints: tsFiles,
+    outdir: distDir,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node18',
+  });
 
   // Verify server.js was created
   const serverPath = path.join(distDir, 'server.js');
