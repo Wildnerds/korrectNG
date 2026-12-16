@@ -42,17 +42,13 @@ export default async function HomePage() {
             </div>
             <div className="relative hidden h-[160px] items-center justify-center lg:flex" aria-hidden="true">
               <div className="absolute right-8 top-2 h-40 w-40 rounded-full bg-emerald-300/30 blur-3xl" />
-              <div className="absolute right-[184px] top-5 z-10 max-w-[205px] rounded-2xl rounded-br-sm bg-white px-4 py-3 text-sm text-brand-black shadow-xl after:absolute after:-right-2 after:bottom-4 after:border-y-[8px] after:border-l-[10px] after:border-y-transparent after:border-l-white">
-                <p className="font-bold">Hi! I’m <span className="text-brand-green">Fisse</span> 👋</p>
-                <p className="mt-1 leading-5">What do you need help with today?</p>
-              </div>
               <Image
                 src="/images/fisse-mascot.png"
                 alt=""
                 width={176}
                 height={160}
                 priority
-                className="absolute bottom-0 right-1 h-[160px] w-[176px] rounded-[36%] object-cover drop-shadow-2xl ring-1 ring-emerald-200/40"
+                className="absolute bottom-0 right-1/2 h-[160px] w-[176px] translate-x-1/2 rounded-[36%] object-cover drop-shadow-2xl ring-1 ring-emerald-200/40"
               />
             </div>
           </div>

@@ -1,13 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import FisseExperience from '@/components/FisseExperience';
 import SearchBox from '@/components/SearchBox';
 
 export default function HomeSearchExperience() {
-  const [activeTab, setActiveTab] = useState<'fisse' | 'professionals'>('fisse');
+  const [activeTab, setActiveTab] = useState<'fisse' | 'professionals'>('professionals');
+
+  useEffect(() => {
+    const activateFisseFromHash = () => {
+      if (window.location.hash === '#fisse') setActiveTab('fisse');
+    };
+
+    activateFisseFromHash();
+    window.addEventListener('hashchange', activateFisseFromHash);
+    return () => window.removeEventListener('hashchange', activateFisseFromHash);
+  }, []);
 
   return (
     <section id="fisse" aria-label="Find help with Fisse or search professionals" className="mx-auto w-full max-w-5xl">
