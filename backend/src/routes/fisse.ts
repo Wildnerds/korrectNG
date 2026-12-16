@@ -159,12 +159,32 @@ const EMERGENCY_KEYWORDS = [
   'overheating',
 ];
 
+const SOLAR_INSTALLATION_PATTERN = /\b(?:install(?:ed|ing|ation)?|set[ -]?up|setup|put up|mount(?:ing)?|upgrade)\b/i;
+const SOLAR_FAULT_PATTERN = /\b(?:not working|stopped working|not charging|fault|error|warning|smoke|burning|sparking|overheating|swollen battery|battery swelling)\b/i;
+const SOLAR_INSTALLATION_SOLUTIONS = [
+  'List the appliances and rooms you want powered, including high-power items such as a fridge, water pump, or air conditioner.',
+  'Note how many hours you use them and whether you need backup power during outages.',
+  'Ask a qualified solar installer to assess your roof, wiring, shading, and backup needs before choosing equipment.',
+];
+
 function matchesKeyword(text: string, keyword: string) {
   const phrase = keyword
     .split(/\s+/)
     .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('\\s+');
   return new RegExp(`(?:^|\\W)${phrase}(?:$|\\W)`, 'i').test(text);
+}
+
+function isSolarInstallationRequest(text: string) {
+  const mentionsSolar = /\b(?:solar|photovoltaic)\b/i.test(text);
+  return mentionsSolar && SOLAR_INSTALLATION_PATTERN.test(text) && !SOLAR_FAULT_PATTERN.test(text);
+}
+
+function getInitialFollowUp(problem: string) {
+  if (isSolarInstallationRequest(problem)) {
+    return 'To help find the right solar installer, what appliances or rooms do you need to power, and do you need backup during outages?';
+  }
+  return 'What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.';
 }
 
 function classify(text: string) {
@@ -273,7 +293,7 @@ router.post('/conversations', protect, async (req, res, next) => {
       symptoms: '',
       messages: [
         { role: 'user', content: problem },
-        { role: 'assistant', content: 'What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.' },
+        { role: 'assistant', content: getInitialFollowUp(problem) },
       ],
     });
 
@@ -394,7 +414,15 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
     const rule = classify(`${problem} ${symptoms}`);
     const normalized = `${problem} ${symptoms}`.toLowerCase();
     const emergency = EMERGENCY_KEYWORDS.some((keyword) => normalized.includes(keyword));
-    let solutions = rule.label === 'Solar power issue' ? getSolarSolutions(normalized) : rule.solutions;
+    const solarInstallationRequest =
+      rule.label === 'Solar power issue' &&
+      isSolarInstallationRequest(problem) &&
+      !emergency;
+    let solutions = solarInstallationRequest
+      ? SOLAR_INSTALLATION_SOLUTIONS
+      : rule.label === 'Solar power issue'
+        ? getSolarSolutions(normalized)
+        : rule.solutions;
     let clarifyingQuestion: string | null = null;
 
     if (!findProfessionals && rule.diyPossible && !emergency) {
@@ -455,16 +483,21 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
 
     const message = emergency
       ? 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.'
-      : findProfessionals
-        ? `Here are verified options for the possible ${rule.label.toLowerCase()} you described.`
-        : rule.label === 'Solar power issue'
-          ? 'Solar faults can have several causes, and this description is not enough to identify one. Avoid electrical checks and share the observed symptom with a qualified installer.'
-          : rule.diyPossible
-            ? `Your description may involve ${rule.label.toLowerCase()}. I cannot confirm the cause from a description alone, but these are safe checks to try.`
-            : `Your description may involve ${rule.label.toLowerCase()}. It is safest to avoid attempting repairs yourself.`;
+      : solarInstallationRequest
+        ? findProfessionals
+          ? 'Here are verified solar installers who can assess your home and recommend a suitable system.'
+          : 'You’re planning a solar installation. A qualified installer can size a system around the appliances, backup needs, and site conditions you described.'
+        : findProfessionals
+          ? `Here are verified options for the possible ${rule.label.toLowerCase()} you described.`
+          : rule.label === 'Solar power issue'
+            ? 'Solar faults can have several causes, and this description is not enough to identify one. Avoid electrical checks and share the observed symptom with a qualified installer.'
+            : rule.diyPossible
+              ? `Your description may involve ${rule.label.toLowerCase()}. I cannot confirm the cause from a description alone, but these are safe checks to try.`
+              : `Your description may involve ${rule.label.toLowerCase()}. It is safest to avoid attempting repairs yourself.`;
 
     const result = {
       category: rule.label,
+      intent: solarInstallationRequest ? 'installation' : 'repair',
       trade: rule.trade,
       merchantCategory: rule.merchantCategory,
       emergency,

@@ -89,6 +89,30 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.data.solutions.join(' ')).toContain('Do not touch or disconnect');
   });
 
+  it('handles a solar installation as a project rather than a fault', async () => {
+    const response = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({
+        problem: 'I want to install a solar panel in my home',
+        symptoms: 'I need to power lights, a fridge, and a water pump, with backup when there is no power',
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.intent).toBe('installation');
+    expect(response.body.data.diyPossible).toBe(false);
+    expect(response.body.data.message).toContain('planning a solar installation');
+    expect(response.body.data.solutions.join(' ')).toContain('appliances and rooms');
+    expect(response.body.data.solutions.join(' ')).not.toContain('fault');
+
+    const existingFault = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I installed solar panels and they are not working' });
+
+    expect(existingFault.status).toBe(200);
+    expect(existingFault.body.data.intent).toBe('repair');
+    expect(existingFault.body.data.message).toContain('not enough to identify one');
+  });
+
   it('saves account-owned topic history and prevents another account from reading it', async () => {
     const id = Date.now();
     const owner = await User.create({
@@ -115,19 +139,21 @@ describe('Fisse DIY assistance', () => {
     const created = await request(app)
       .post('/api/v1/fisse/conversations')
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ problem: 'An electrical wire is sparking' });
+      .send({ problem: 'I want to install a solar panel in my home' });
 
     expect(created.status).toBe(201);
     const conversationId = created.body.data._id;
+    const startedConversation = await FisseConversation.findById(conversationId).lean();
+    expect(startedConversation?.messages[1].content).toContain('appliances or rooms');
 
     const advice = await request(app)
       .post('/api/v1/fisse/assist')
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({
-        problem: 'An electrical wire is sparking',
-        symptoms: 'It started today',
+        problem: 'I want to install a solar panel in my home',
+        symptoms: 'I need to power lights and a fridge',
         conversationId,
-        userMessage: 'It started today',
+        userMessage: 'I need to power lights and a fridge',
       });
 
     expect(advice.status).toBe(200);

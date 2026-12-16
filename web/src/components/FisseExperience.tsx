@@ -21,6 +21,7 @@ interface Recommendation {
 
 interface FisseResult {
   category: string;
+  intent?: 'installation' | 'repair';
   trade?: string;
   merchantCategory?: string;
   emergency: boolean;
@@ -80,6 +81,13 @@ function isGreetingOnly(message: string) {
   return /^(?:(?:hi|hello|hey|hiya|howdy)(?: (?:there|fisse))?|good (?:morning|afternoon|evening|day)|how are you)$/.test(normalized);
 }
 
+function isSolarInstallationRequest(message: string) {
+  const mentionsSolar = /\b(?:solar|photovoltaic)\b/i.test(message);
+  const requestsInstallation = /\b(?:install(?:ed|ing|ation)?|set[ -]?up|setup|put up|mount(?:ing)?|upgrade)\b/i.test(message);
+  const describesFault = /\b(?:not working|stopped working|not charging|fault|error|warning|smoke|burning|sparking|overheating|swollen battery|battery swelling)\b/i.test(message);
+  return mentionsSolar && requestsInstallation && !describesFault;
+}
+
 function isFisseResult(value: unknown): value is FisseResult {
   if (!value || typeof value !== 'object') return false;
   const result = value as Partial<FisseResult>;
@@ -90,7 +98,8 @@ function isFisseResult(value: unknown): value is FisseResult {
     typeof result.message === 'string' &&
     Array.isArray(result.solutions) &&
     Array.isArray(result.artisans) &&
-    Array.isArray(result.merchants)
+    Array.isArray(result.merchants) &&
+    (result.intent === undefined || result.intent === 'installation' || result.intent === 'repair')
   );
 }
 
@@ -197,9 +206,12 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setStep('symptoms');
     setShowHistory(false);
     setError('');
+    const followUp = isSolarInstallationRequest(cleaned)
+      ? 'To help find the right solar installer, what appliances or rooms do you need to power, and do you need backup during outages?'
+      : 'What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.';
     setChatMessages([
       { role: 'user', content: cleaned },
-      { role: 'assistant', content: 'What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.' },
+      { role: 'assistant', content: followUp },
     ]);
 
     if (!user || authLoading) return;
@@ -226,7 +238,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
   const submitSymptoms = async (event: FormEvent) => {
     event.preventDefault();
-    const userMessage = symptoms.trim() || 'I’m not sure what the symptoms are yet.';
+    const userMessage = symptoms.trim() || (
+      isSolarInstallationRequest(problem)
+        ? 'I’m not sure which appliances I need to power yet.'
+        : 'I’m not sure what the symptoms are yet.'
+    );
     setLoading(true);
     setError('');
     setChatMessages((messages) => [...messages, { role: 'user', content: userMessage }]);
@@ -285,13 +301,16 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setError('');
     const prompt = result?.emergency
       ? 'Where are you? I’ll look for a qualified professional. If anyone is in immediate danger, contact emergency services now.'
+      : result?.intent === 'installation'
+        ? 'Where is the property? I’ll look for nearby verified solar installers.'
       : 'If the checks did not fix it, where are you? I’ll look for nearby verified professionals.';
     await saveStandaloneMessage('assistant', prompt);
   };
 
   const getRecommendations = async (event: FormEvent) => {
     event.preventDefault();
-    const userMessage = `Please find a professional${location.trim() ? ` near ${location.trim()}` : ''}.`;
+    const professional = result?.intent === 'installation' ? 'a qualified solar installer' : 'a professional';
+    const userMessage = `Please find ${professional}${location.trim() ? ` near ${location.trim()}` : ''}.`;
     setLoading(true);
     setError('');
     setChatMessages((messages) => [...messages, { role: 'user', content: userMessage }]);
@@ -522,8 +541,20 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
             {step === 'symptoms' && (
               <form onSubmit={submitSymptoms}>
                 <div className="flex gap-2 rounded-2xl border border-gray-200 p-2 focus-within:border-brand-green">
-                  <input ref={inputRef} value={symptoms} onChange={(event) => setSymptoms(event.target.value)} placeholder="Examples: started yesterday, noisy, not turning on..." className="min-w-0 flex-1 px-3 text-sm outline-none" maxLength={500} disabled={loading} />
-                  <button type="submit" disabled={loading} className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{loading ? 'Checking...' : 'Get safe steps'}</button>
+                  <input
+                    ref={inputRef}
+                    value={symptoms}
+                    onChange={(event) => setSymptoms(event.target.value)}
+                    placeholder={isSolarInstallationRequest(problem)
+                      ? 'For example: lights, fridge, water pump, number of rooms...'
+                      : 'Examples: started yesterday, noisy, not turning on...'}
+                    className="min-w-0 flex-1 px-3 text-sm outline-none"
+                    maxLength={500}
+                    disabled={loading}
+                  />
+                  <button type="submit" disabled={loading} className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                    {loading ? 'Checking...' : isSolarInstallationRequest(problem) ? 'Share requirements' : 'Get safe steps'}
+                  </button>
                 </div>
                 <button type="button" onClick={startNewChat} className="mt-3 text-xs font-semibold text-brand-gray hover:text-brand-green">Start a different topic</button>
               </form>
@@ -537,7 +568,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                   {LOCATIONS.map((item) => <option key={item} value={item} />)}
                 </datalist>
                 <button type="submit" disabled={loading} className="w-full rounded-xl bg-brand-green px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-                  {loading ? 'Finding professionals...' : 'Find a professional'}
+                  {loading ? 'Finding professionals...' : result?.intent === 'installation' ? 'Find a solar installer' : 'Find a professional'}
                 </button>
               </form>
             )}
@@ -563,8 +594,14 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                       </>
                     ) : (
                       <>
-                        <p className="mb-3 text-sm font-bold">This may need a skilled professional.</p>
-                        <button type="button" onClick={() => void requestProfessional()} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">Find a professional</button>
+                        <p className="mb-3 text-sm font-bold">
+                          {result.intent === 'installation'
+                            ? 'Connect with a qualified solar installer to plan your system.'
+                            : 'This may need a skilled professional.'}
+                        </p>
+                        <button type="button" onClick={() => void requestProfessional()} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
+                          {result.intent === 'installation' ? 'Find a solar installer' : 'Find a professional'}
+                        </button>
                       </>
                     )}
                   </div>
@@ -572,7 +609,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
                 {result.artisans.length > 0 && (
                   <div className="mb-4">
-                    <h3 className="mb-2 text-sm font-bold">Recommended professionals</h3>
+                    <h3 className="mb-2 text-sm font-bold">{result.intent === 'installation' ? 'Recommended solar installers' : 'Recommended professionals'}</h3>
                     <div className="space-y-2">
                       {result.artisans.map((artisan) => (
                         <button key={artisan._id} type="button" onClick={() => router.push(`/artisan/${artisan.slug}`)} className="flex w-full items-center justify-between rounded-xl border border-gray-200 px-3 py-3 text-left hover:border-brand-green">
