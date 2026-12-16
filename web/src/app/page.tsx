@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import HomeSearchExperience from '@/components/HomeSearchExperience';
 import ArtisanCard from '@/components/ArtisanCard';
 import { serverFetch } from '@/lib/api';
@@ -41,33 +42,18 @@ export default async function HomePage() {
             </div>
             <div className="relative hidden h-[160px] items-center justify-center lg:flex" aria-hidden="true">
               <div className="absolute right-8 top-2 h-40 w-40 rounded-full bg-emerald-300/30 blur-3xl" />
-              <div className="absolute left-2 top-5 z-10 max-w-[205px] rounded-2xl rounded-br-sm bg-white px-4 py-3 text-sm text-brand-black shadow-xl">
+              <div className="absolute right-[184px] top-5 z-10 max-w-[205px] rounded-2xl rounded-br-sm bg-white px-4 py-3 text-sm text-brand-black shadow-xl after:absolute after:-right-2 after:bottom-4 after:border-y-[8px] after:border-l-[10px] after:border-y-transparent after:border-l-white">
                 <p className="font-bold">Hi! I’m <span className="text-brand-green">Fisse</span> 👋</p>
                 <p className="mt-1 leading-5">What do you need help with today?</p>
               </div>
-              <svg className="absolute bottom-0 right-2 h-[160px] w-[187px] drop-shadow-2xl" viewBox="0 0 280 240" fill="none">
-                <defs>
-                  <linearGradient id="fisse-shell" x1="88" y1="30" x2="221" y2="230" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#fff" />
-                    <stop offset="1" stopColor="#bde9dc" />
-                  </linearGradient>
-                  <linearGradient id="fisse-trim" x1="45" y1="80" x2="242" y2="180" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#a5ffce" />
-                    <stop offset="1" stopColor="#00a55f" />
-                  </linearGradient>
-                </defs>
-                <ellipse cx="166" cy="228" rx="82" ry="10" fill="#003d28" fillOpacity=".35" />
-                <path d="M95 171c-19-9-33-19-48-33-8-7-17 4-10 12 16 19 29 32 52 43" fill="url(#fisse-shell)" stroke="#d8fff0" strokeWidth="5" strokeLinecap="round" />
-                <path d="M124 165c-7 12-10 25-10 42v19h112v-29c0-24-15-43-37-49" fill="url(#fisse-shell)" stroke="#d8fff0" strokeWidth="4" />
-                <path d="M146 173h49" stroke="#00a55f" strokeWidth="7" strokeLinecap="round" />
-                <path d="M155 190l14-13 12 13" stroke="#f59e0b" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-                <rect x="69" y="27" width="174" height="135" rx="52" fill="url(#fisse-shell)" stroke="#d8fff0" strokeWidth="4" />
-                <rect x="52" y="65" width="25" height="56" rx="12" fill="url(#fisse-trim)" />
-                <rect x="235" y="65" width="25" height="56" rx="12" fill="url(#fisse-trim)" />
-                <rect x="87" y="49" width="138" height="93" rx="42" fill="#061a1f" />
-                <path d="M113 91c0-9 7-16 16-16s16 7 16 16m24 0c0-9 7-16 16-16s16 7 16 16m-67 13c6 9 14 13 23 13s17-4 23-13" stroke="#12e6a3" strokeWidth="8" strokeLinecap="round" />
-                <circle cx="64" cy="151" r="13" fill="url(#fisse-shell)" />
-              </svg>
+              <Image
+                src="/images/fisse-mascot.png"
+                alt=""
+                width={176}
+                height={160}
+                priority
+                className="absolute bottom-0 right-1 h-[160px] w-[176px] rounded-[36%] object-cover drop-shadow-2xl ring-1 ring-emerald-200/40"
+              />
             </div>
           </div>
           <div className="mt-2">

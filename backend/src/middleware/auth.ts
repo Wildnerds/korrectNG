@@ -7,6 +7,13 @@ export interface AuthRequest extends Request {
   user?: IUser;
 }
 
+export function optionalProtect(req: AuthRequest, res: Response, next: NextFunction) {
+  const hasCookieToken = Boolean(req.cookies?.token);
+  const hasBearerToken = req.headers.authorization?.startsWith('Bearer') ?? false;
+  if (!hasCookieToken && !hasBearerToken) return next();
+  return protect(req, res, next);
+}
+
 export async function protect(req: AuthRequest, res: Response, next: NextFunction) {
   let token: string | undefined;
   let isFromCookie = false;

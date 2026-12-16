@@ -1,7 +1,10 @@
 'use client';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import { LOCATIONS } from '@korrectng/shared';
 
@@ -22,10 +25,40 @@ interface FisseResult {
   merchantCategory?: string;
   emergency: boolean;
   diyPossible: boolean;
+  professionalsRequested?: boolean;
   message: string;
   solutions: string[];
+  clarifyingQuestion?: string | null;
   artisans: Recommendation[];
   merchants: Recommendation[];
+}
+
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  data?: FisseResult;
+}
+
+interface ConversationSummary {
+  _id: string;
+  title: string;
+  category?: string;
+  updatedAt: string;
+  lastMessage: string;
+}
+
+interface ConversationDetail {
+  _id: string;
+  title: string;
+  problem: string;
+  symptoms: string;
+  location?: string;
+  messages: Array<{
+    role: 'user' | 'assistant';
+    content: string;
+    data?: unknown;
+  }>;
+  lastResult?: unknown;
 }
 
 interface Props {
@@ -42,8 +75,23 @@ const QUICK_PROBLEMS = [
   'I need building materials',
 ];
 
+function isFisseResult(value: unknown): value is FisseResult {
+  if (!value || typeof value !== 'object') return false;
+  const result = value as Partial<FisseResult>;
+  return (
+    typeof result.category === 'string' &&
+    typeof result.emergency === 'boolean' &&
+    typeof result.diyPossible === 'boolean' &&
+    typeof result.message === 'string' &&
+    Array.isArray(result.solutions) &&
+    Array.isArray(result.artisans) &&
+    Array.isArray(result.merchants)
+  );
+}
+
 export default function FisseExperience({ compact = false, autoOpen = false, dense = false }: Props) {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const [open, setOpen] = useState(!compact || autoOpen);
   const [step, setStep] = useState<'problem' | 'symptoms' | 'location' | 'result' | 'resolved'>('problem');
   const [problem, setProblem] = useState('');
@@ -52,42 +100,129 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<FisseResult | null>(null);
   const [professionalsRequested, setProfessionalsRequested] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [clarification, setClarification] = useState('');
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) inputRef.current?.focus({ preventScroll: true });
-  }, [open, step]);
+  }, [open, step, showHistory]);
 
   useEffect(() => {
     if (compact && autoOpen) setOpen(true);
   }, [compact, autoOpen]);
 
-  const submitProblem = (value: string) => {
+  useEffect(() => {
+    let active = true;
+    if (!user || authLoading || !open) {
+      if (!user) setConversations([]);
+      return () => {
+        active = false;
+      };
+    }
+
+    apiFetch<ConversationSummary[]>('/fisse/conversations')
+      .then((response) => {
+        if (active) setConversations(response.data || []);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : 'Could not load conversation history.');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, authLoading, open]);
+
+  const refreshConversations = async () => {
+    if (!user) return;
+    const response = await apiFetch<ConversationSummary[]>('/fisse/conversations');
+    setConversations(response.data || []);
+  };
+
+  const saveStandaloneMessage = async (role: 'user' | 'assistant', content: string) => {
+    setChatMessages((messages) => [...messages, { role, content }]);
+    if (!conversationId || !user) return;
+    try {
+      await apiFetch(`/fisse/conversations/${conversationId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ role, content }),
+      });
+      await refreshConversations();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save this message to your history.');
+    }
+  };
+
+  const startNewChat = () => {
+    setStep('problem');
+    setProblem('');
+    setSymptoms('');
+    setLocation('');
+    setResult(null);
+    setProfessionalsRequested(false);
+    setChatMessages([]);
+    setConversationId(null);
+    setClarification('');
+    setShowHistory(false);
+    setError('');
+  };
+
+  const submitProblem = async (value: string) => {
     const cleaned = value.trim();
     if (!cleaned) return;
     setProblem(cleaned);
     setStep('symptoms');
+    setShowHistory(false);
+    setError('');
+    setChatMessages([
+      { role: 'user', content: cleaned },
+      { role: 'assistant', content: 'What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.' },
+    ]);
+
+    if (!user || authLoading) return;
+    setLoading(true);
+    try {
+      const response = await apiFetch<{ _id: string }>('/fisse/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ problem: cleaned }),
+      });
+      if (!response.data?._id) throw new Error('Fisse could not create a saved conversation.');
+      setConversationId(response.data._id);
+      await refreshConversations();
+    } catch (err) {
+      setError(err instanceof Error ? `${err.message} You can continue as a guest.` : 'Could not save this conversation. You can continue as a guest.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const submitProblemForm = (event: FormEvent) => {
     event.preventDefault();
-    submitProblem(problem);
+    void submitProblem(problem);
   };
 
   const submitSymptoms = async (event: FormEvent) => {
     event.preventDefault();
+    const userMessage = symptoms.trim() || 'I’m not sure what the symptoms are yet.';
     setLoading(true);
     setError('');
+    setChatMessages((messages) => [...messages, { role: 'user', content: userMessage }]);
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem, symptoms }),
+        body: JSON.stringify({ problem, symptoms, conversationId, userMessage }),
       });
       if (!response.data) throw new Error('Fisse could not prepare safe next steps.');
       setResult(response.data);
       setProfessionalsRequested(false);
+      setChatMessages((messages) => [...messages, { role: 'assistant', content: response.data!.message, data: response.data }]);
       setStep('result');
+      if (user) await refreshConversations();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Fisse could not prepare safe next steps.');
     } finally {
@@ -95,19 +230,64 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     }
   };
 
-  const getRecommendations = async (event: FormEvent) => {
+  const answerClarification = async (event: FormEvent) => {
     event.preventDefault();
+    const answer = clarification.trim();
+    if (!answer) return;
+    const updatedSymptoms = [symptoms, answer].filter(Boolean).join(' ');
+    setSymptoms(updatedSymptoms);
+    setClarification('');
     setLoading(true);
     setError('');
+    setChatMessages((messages) => [...messages, { role: 'user', content: answer }]);
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem, symptoms, location, findProfessionals: true }),
+        body: JSON.stringify({
+          problem,
+          symptoms: updatedSymptoms,
+          conversationId,
+          userMessage: answer,
+          clarificationUsed: true,
+        }),
+      });
+      if (!response.data) throw new Error('Fisse could not update its guidance.');
+      setResult(response.data);
+      setChatMessages((messages) => [...messages, { role: 'assistant', content: response.data!.message, data: response.data }]);
+      if (user) await refreshConversations();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Fisse could not update its guidance.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const requestProfessional = async () => {
+    setStep('location');
+    setError('');
+    const prompt = result?.emergency
+      ? 'Where are you? I’ll look for a qualified professional. If anyone is in immediate danger, contact emergency services now.'
+      : 'If the checks did not fix it, where are you? I’ll look for nearby verified professionals.';
+    await saveStandaloneMessage('assistant', prompt);
+  };
+
+  const getRecommendations = async (event: FormEvent) => {
+    event.preventDefault();
+    const userMessage = `Please find a professional${location.trim() ? ` near ${location.trim()}` : ''}.`;
+    setLoading(true);
+    setError('');
+    setChatMessages((messages) => [...messages, { role: 'user', content: userMessage }]);
+    try {
+      const response = await apiFetch<FisseResult>('/fisse/assist', {
+        method: 'POST',
+        body: JSON.stringify({ problem, symptoms, location, findProfessionals: true, conversationId, userMessage }),
       });
       if (!response.data) throw new Error('Fisse could not prepare a recommendation.');
       setResult(response.data);
       setProfessionalsRequested(true);
+      setChatMessages((messages) => [...messages, { role: 'assistant', content: response.data!.message, data: response.data }]);
       setStep('result');
+      if (user) await refreshConversations();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Fisse could not prepare a recommendation.');
     } finally {
@@ -115,14 +295,48 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     }
   };
 
-  const reset = () => {
-    setStep('problem');
-    setProblem('');
-    setSymptoms('');
-    setLocation('');
-    setResult(null);
-    setProfessionalsRequested(false);
+  const markResolved = async () => {
+    setStep('resolved');
+    await saveStandaloneMessage('user', 'Yes, it’s fixed.');
+    await saveStandaloneMessage('assistant', 'Great, glad you got it sorted! If the problem returns, you can ask me to find a professional.');
+  };
+
+  const openConversation = async (id: string) => {
+    setLoading(true);
     setError('');
+    try {
+      const response = await apiFetch<ConversationDetail>(`/fisse/conversations/${id}`);
+      const conversation = response.data;
+      if (!conversation) throw new Error('Could not open this conversation.');
+      const loadedResult = isFisseResult(conversation.lastResult) ? conversation.lastResult : null;
+      setConversationId(conversation._id);
+      setProblem(conversation.problem);
+      setSymptoms(conversation.symptoms || '');
+      setLocation(conversation.location || '');
+      setResult(loadedResult);
+      setProfessionalsRequested(Boolean(loadedResult?.professionalsRequested));
+      setChatMessages(conversation.messages.map((message) => ({
+        role: message.role,
+        content: message.content,
+        data: isFisseResult(message.data) ? message.data : undefined,
+      })));
+      setStep(loadedResult ? 'result' : 'symptoms');
+      setShowHistory(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open this conversation.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const deleteConversation = async (id: string) => {
+    try {
+      await apiFetch(`/fisse/conversations/${id}`, { method: 'DELETE' });
+      setConversations((items) => items.filter((item) => item._id !== id));
+      if (conversationId === id) startNewChat();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete this conversation.');
+    }
   };
 
   if (!open) {
@@ -133,19 +347,25 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
         className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-3 rounded-full bg-brand-green px-5 text-white shadow-2xl ring-4 ring-white/80 transition-transform hover:-translate-y-1"
         aria-label="Open Fisse AI assistant"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-lg">✦</span>
+        <Image src="/images/fisse-mascot.png" alt="" width={36} height={36} className="h-9 w-9 rounded-full object-cover object-[50%_30%]" />
         <span className="font-bold">Ask Fisse</span>
       </button>
     );
   }
+
+  const transcript = chatMessages.length > 0
+    ? chatMessages
+    : step === 'problem'
+      ? [{ role: 'assistant' as const, content: 'Hi, I’m Fisse. What problem would you like help solving?' }]
+      : [];
 
   return (
     <div className={`${compact ? 'fixed bottom-5 right-5 z-40 w-[calc(100%-2rem)] max-w-[390px] rounded-3xl shadow-2xl' : 'mx-auto w-full max-w-none'} overflow-hidden bg-white text-brand-black`}>
       {!dense && (
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-brand-green text-xl text-white">
-              ✦
+            <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-brand-green">
+              <Image src="/images/fisse-mascot.png" alt="Fisse" width={44} height={44} className="h-11 w-11 rounded-full object-cover object-[50%_30%]" />
               <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-400" />
             </div>
             <div>
@@ -153,181 +373,247 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
               <div className="text-xs text-brand-gray">AI problem assistant</div>
             </div>
           </div>
-          {compact && (
-            <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 text-brand-gray hover:bg-gray-100" aria-label="Close Fisse">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {user && (
+              <button type="button" onClick={() => setShowHistory((visible) => !visible)} className="rounded-full px-3 py-2 text-xs font-semibold text-brand-green hover:bg-brand-green/5">
+                {showHistory ? 'Chat' : 'History'}
+              </button>
+            )}
+            <button type="button" onClick={startNewChat} className="rounded-full px-3 py-2 text-xs font-semibold text-brand-gray hover:bg-gray-100">New chat</button>
+            {compact && (
+              <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 text-brand-gray hover:bg-gray-100" aria-label="Close Fisse">
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       <div className={`${dense ? 'max-h-[360px] px-0 py-2' : compact ? 'max-h-[520px] px-5 py-5' : 'max-h-[560px] px-5 py-5'} overflow-y-auto`}>
-        {step !== 'result' && !dense && (
-          <div className={`rounded-2xl rounded-tl-md bg-brand-light-gray ${dense ? 'mb-3 px-3 py-2 text-xs leading-5' : 'mb-5 px-4 py-3 text-sm leading-6'}`}>
-            {step === 'problem' && 'Hi, I’m Fisse. What problem would you like help solving?'}
-            {step === 'symptoms' && 'Thanks. What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.'}
-            {step === 'location' && 'If the checks did not fix it, where are you? I’ll look for nearby verified professionals.'}
+        {dense && (
+          <div className="mb-2 flex items-center justify-end gap-2">
+            {user && (
+              <button type="button" onClick={() => setShowHistory((visible) => !visible)} className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-brand-green hover:bg-brand-green/5">
+                {showHistory ? 'Chat' : 'History'}
+              </button>
+            )}
+            {(step !== 'problem' || chatMessages.length > 0) && (
+              <button type="button" onClick={startNewChat} className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-brand-gray hover:bg-gray-100">New chat</button>
+            )}
           </div>
         )}
 
-        {step === 'problem' && dense && (
-          <>
-            <form onSubmit={submitProblemForm} className="flex items-center gap-2 rounded-full border border-gray-200 bg-white p-1.5 focus-within:border-brand-green">
-              <span className="pl-2 text-xl text-brand-green" aria-hidden="true">✦</span>
-              <input ref={inputRef} value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="Describe a repair or project..." className="min-w-0 flex-1 bg-transparent px-1 text-sm text-brand-black outline-none placeholder:text-gray-500" maxLength={500} />
-              <button type="submit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green text-white disabled:opacity-50" aria-label="Ask Fisse" disabled={!problem.trim()}>
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-7-7 7 7-7 7" /></svg>
-              </button>
-            </form>
-            <div className="mt-2 flex min-w-0 items-center gap-2">
-              <span className="shrink-0 text-[11px] font-semibold text-brand-green">Popular:</span>
-              <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1">
-                {QUICK_PROBLEMS.map((item) => (
-                  <button key={item} type="button" onClick={() => submitProblem(item)} className="shrink-0 whitespace-nowrap rounded-full border border-brand-green/20 bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-green hover:bg-brand-green/5">
-                    {item}
-                  </button>
-                ))}
-              </div>
+        {showHistory ? (
+          <section aria-label="Fisse conversation history">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-bold">Your conversations</h2>
+              <button type="button" onClick={startNewChat} className="text-xs font-semibold text-brand-green">New chat</button>
             </div>
+            {conversations.length === 0 ? (
+              <p className="rounded-xl bg-brand-light-gray px-3 py-4 text-sm text-brand-gray">Your saved Fisse conversations will appear here.</p>
+            ) : (
+              <ul className="space-y-2">
+                {conversations.map((conversation) => (
+                  <li key={conversation._id} className="flex items-center gap-2 rounded-xl border border-gray-100 p-3">
+                    <button type="button" onClick={() => void openConversation(conversation._id)} className="min-w-0 flex-1 text-left" disabled={loading}>
+                      <span className="block truncate text-sm font-semibold">{conversation.title}</span>
+                      <span className="block truncate text-xs text-brand-gray">{conversation.lastMessage}</span>
+                    </button>
+                    <button type="button" onClick={() => void deleteConversation(conversation._id)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50" aria-label={`Delete ${conversation.title}`}>
+                      Delete
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : (
+          <>
+            <div className="mb-4 space-y-3" role="log" aria-live="polite" aria-label="Conversation with Fisse">
+              {transcript.map((message, index) => (
+                <div key={`${index}-${message.role}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 ${message.role === 'user' ? 'rounded-tr-md bg-brand-green text-white' : 'rounded-tl-md bg-brand-light-gray text-brand-black'}`}>
+                    {message.role === 'assistant' && (
+                      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-brand-green">
+                        <Image src="/images/fisse-mascot.png" alt="" width={20} height={20} className="h-5 w-5 rounded-full object-cover object-[50%_30%]" />
+                        Fisse
+                      </div>
+                    )}
+                    <p>{message.content}</p>
+                    {message.data?.clarifyingQuestion && (
+                      <p className="mt-2 font-semibold">{message.data.clarifyingQuestion}</p>
+                    )}
+                    {message.data?.solutions?.length ? (
+                      <ul className="mt-2 space-y-1.5 border-t border-black/5 pt-2">
+                        {message.data.solutions.map((solution) => <li key={solution} className="flex gap-2"><span className="text-brand-orange">•</span><span>{solution}</span></li>)}
+                      </ul>
+                    ) : null}
+                    {message.data?.artisans?.length ? (
+                      <ul className="mt-2 space-y-1 border-t border-black/5 pt-2">
+                        {message.data.artisans.map((artisan) => <li key={artisan._id}>{artisan.businessName} — {artisan.location}</li>)}
+                      </ul>
+                    ) : null}
+                    {message.data?.merchants?.length ? (
+                      <ul className="mt-2 space-y-1 border-t border-black/5 pt-2">
+                        {message.data.merchants.map((merchant) => <li key={merchant._id}>{merchant.businessName} — {merchant.location}</li>)}
+                      </ul>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {step === 'problem' && dense && (
+              <>
+                <form onSubmit={submitProblemForm} className="flex items-center gap-2 rounded-full border border-gray-200 bg-white p-1.5 focus-within:border-brand-green">
+                  <span className="pl-2 text-xl text-brand-green" aria-hidden="true">✦</span>
+                  <input ref={inputRef} value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="Describe a repair or project..." className="min-w-0 flex-1 bg-transparent px-1 text-sm text-brand-black outline-none placeholder:text-gray-500" maxLength={500} />
+                  <button type="submit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green text-white disabled:opacity-50" aria-label="Ask Fisse" disabled={!problem.trim() || loading}>
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-7-7 7 7-7 7" /></svg>
+                  </button>
+                </form>
+                <div className="mt-2 flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-[11px] font-semibold text-brand-green">Popular:</span>
+                  <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1">
+                    {QUICK_PROBLEMS.map((item) => (
+                      <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="shrink-0 whitespace-nowrap rounded-full border border-brand-green/20 bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-green hover:bg-brand-green/5 disabled:opacity-50">
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {step === 'problem' && !dense && (
+              <form onSubmit={submitProblemForm}>
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {QUICK_PROBLEMS.map((item) => (
+                    <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="rounded-full border border-brand-green/20 bg-white px-3 py-2 text-xs font-semibold text-brand-green hover:bg-brand-green/5 disabled:opacity-50">
+                      {item}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2 rounded-2xl border border-gray-200 p-2 focus-within:border-brand-green">
+                  <input ref={inputRef} value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="Describe the problem..." className="min-w-0 flex-1 px-3 text-sm outline-none" maxLength={500} />
+                  <button type="submit" className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled={!problem.trim() || loading}>Send</button>
+                </div>
+              </form>
+            )}
+
+            {step === 'symptoms' && (
+              <form onSubmit={submitSymptoms}>
+                <div className="flex gap-2 rounded-2xl border border-gray-200 p-2 focus-within:border-brand-green">
+                  <input ref={inputRef} value={symptoms} onChange={(event) => setSymptoms(event.target.value)} placeholder="Examples: started yesterday, noisy, not turning on..." className="min-w-0 flex-1 px-3 text-sm outline-none" maxLength={500} disabled={loading} />
+                  <button type="submit" disabled={loading} className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{loading ? 'Checking...' : 'Get safe steps'}</button>
+                </div>
+                <button type="button" onClick={startNewChat} className="mt-3 text-xs font-semibold text-brand-gray hover:text-brand-green">Start a different topic</button>
+              </form>
+            )}
+
+            {step === 'location' && (
+              <form onSubmit={getRecommendations}>
+                <label htmlFor="fisse-location" className="sr-only">Your location</label>
+                <input ref={inputRef} id="fisse-location" list="fisse-locations" value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Type your city or area" className="mb-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-brand-green" maxLength={100} required />
+                <datalist id="fisse-locations">
+                  {LOCATIONS.map((item) => <option key={item} value={item} />)}
+                </datalist>
+                <button type="submit" disabled={loading} className="w-full rounded-xl bg-brand-green px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+                  {loading ? 'Finding professionals...' : 'Find a professional'}
+                </button>
+              </form>
+            )}
+
+            {step === 'result' && result && (
+              <div>
+                {!professionalsRequested && result.clarifyingQuestion && (
+                  <form onSubmit={answerClarification} className="mb-4 flex gap-2">
+                    <input ref={inputRef} value={clarification} onChange={(event) => setClarification(event.target.value)} placeholder="Your answer..." className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-brand-green" maxLength={500} disabled={loading} />
+                    <button type="submit" disabled={loading || !clarification.trim()} className="rounded-xl bg-brand-green px-3 py-2 text-sm font-bold text-white disabled:opacity-50">Reply</button>
+                  </form>
+                )}
+
+                {!professionalsRequested && (
+                  <div className="mb-5 rounded-2xl border border-brand-green/15 bg-emerald-50 p-4">
+                    {result.diyPossible && !result.emergency ? (
+                      <>
+                        <p className="mb-3 text-sm font-bold">Did that fix the problem?</p>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <button type="button" onClick={() => void markResolved()} className="flex-1 rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">Yes, it’s fixed</button>
+                          <button type="button" onClick={() => void requestProfessional()} className="flex-1 rounded-xl border border-brand-green px-3 py-2.5 text-sm font-bold text-brand-green">No, find a professional</button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="mb-3 text-sm font-bold">This may need a skilled professional.</p>
+                        <button type="button" onClick={() => void requestProfessional()} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">Find a professional</button>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {result.artisans.length > 0 && (
+                  <div className="mb-4">
+                    <h3 className="mb-2 text-sm font-bold">Recommended professionals</h3>
+                    <div className="space-y-2">
+                      {result.artisans.map((artisan) => (
+                        <button key={artisan._id} type="button" onClick={() => router.push(`/artisan/${artisan.slug}`)} className="flex w-full items-center justify-between rounded-xl border border-gray-200 px-3 py-3 text-left hover:border-brand-green">
+                          <div>
+                            <div className="text-sm font-bold">{artisan.businessName}</div>
+                            <div className="text-xs text-brand-gray">{artisan.location}</div>
+                          </div>
+                          <div className="text-xs font-bold text-brand-orange">★ {artisan.averageRating?.toFixed(1) || 'New'}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {result.merchants.length > 0 && (
+                  <div className="mb-4">
+                    <h3 className="mb-2 text-sm font-bold">Trusted merchants for materials</h3>
+                    <div className="space-y-2">
+                      {result.merchants.map((merchant) => (
+                        <button key={merchant._id} type="button" onClick={() => router.push(`/merchant/${merchant.slug}`)} className="flex w-full items-center justify-between rounded-xl border border-gray-200 px-3 py-3 text-left hover:border-brand-orange">
+                          <div>
+                            <div className="text-sm font-bold">{merchant.businessName}</div>
+                            <div className="text-xs text-brand-gray">{merchant.location}</div>
+                          </div>
+                          <div className="text-xs font-bold text-brand-orange">★ {merchant.averageRating?.toFixed(1) || 'New'}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {professionalsRequested && result.artisans.length === 0 && result.merchants.length === 0 && (
+                  <button type="button" onClick={() => router.push(result.trade ? `/search?trade=${encodeURIComponent(result.trade)}${location ? `&location=${encodeURIComponent(location)}` : ''}` : '/search')} className="mb-4 w-full rounded-xl border border-brand-green px-4 py-3 text-sm font-bold text-brand-green">
+                    Search all matching options
+                  </button>
+                )}
+
+                <button type="button" onClick={startNewChat} className="w-full text-center text-xs font-bold text-brand-gray hover:text-brand-green">Start a new topic</button>
+              </div>
+            )}
+
+            {step === 'resolved' && (
+              <div className="rounded-2xl bg-emerald-50 px-4 py-5 text-center">
+                <div className="mb-2 text-2xl text-brand-green" aria-hidden="true">✓</div>
+                <h3 className="mb-2 font-bold">Glad you got it sorted!</h3>
+                <p className="mb-4 text-sm text-brand-gray">If the problem returns or you want a professional, Fisse can help you find one.</p>
+                <button type="button" onClick={startNewChat} className="rounded-xl bg-brand-green px-4 py-2.5 text-sm font-bold text-white">Start a new topic</button>
+              </div>
+            )}
+
+            {!user && !authLoading && (
+              <p className="mt-3 text-center text-xs text-brand-gray">
+                <Link href="/login" className="font-semibold text-brand-green hover:underline">Sign in</Link> to save this conversation.
+              </p>
+            )}
           </>
         )}
 
-        {step === 'problem' && !dense && (
-          <form onSubmit={submitProblemForm}>
-            <div className={`flex flex-wrap ${dense ? 'mb-2 gap-1.5' : 'mb-3 gap-2'}`}>
-              {QUICK_PROBLEMS.map((item) => (
-                <button key={item} type="button" onClick={() => submitProblem(item)} className={`rounded-full border border-brand-green/20 bg-white font-semibold text-brand-green hover:bg-brand-green/5 ${dense ? 'px-2.5 py-1.5 text-[11px]' : 'px-3 py-2 text-xs'}`}>
-                  {item}
-                </button>
-              ))}
-            </div>
-            <div className={`flex gap-2 rounded-xl border border-gray-200 focus-within:border-brand-green ${dense ? 'p-1.5' : 'rounded-2xl p-2'}`}>
-              <input ref={inputRef} value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="Describe the problem..." className={`min-w-0 flex-1 outline-none ${dense ? 'px-2 text-xs' : 'px-3 text-sm'}`} maxLength={500} />
-              <button type="submit" className={`rounded-lg bg-brand-green font-bold text-white disabled:opacity-50 ${dense ? 'px-3 py-2 text-xs' : 'rounded-xl px-4 py-2 text-sm'}`} disabled={!problem.trim()}>Send</button>
-            </div>
-          </form>
-        )}
-
-        {step === 'symptoms' && (
-          <form onSubmit={submitSymptoms}>
-            {problem && <div className="mb-3 ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-brand-green px-4 py-3 text-sm text-white">{problem}</div>}
-            <div className="flex gap-2 rounded-2xl border border-gray-200 p-2 focus-within:border-brand-green">
-              <input ref={inputRef} value={symptoms} onChange={(event) => setSymptoms(event.target.value)} placeholder="Examples: started yesterday, noisy, not turning on..." className="min-w-0 flex-1 px-3 text-sm outline-none" maxLength={500} />
-              <button type="submit" disabled={loading} className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{loading ? 'Checking...' : 'Get safe steps'}</button>
-            </div>
-            <button type="button" onClick={() => setStep('problem')} className="mt-3 text-xs font-semibold text-brand-gray hover:text-brand-green">Change problem</button>
-            {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
-          </form>
-        )}
-
-        {step === 'location' && (
-          <form onSubmit={getRecommendations}>
-            {problem && <div className="mb-2 ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-brand-green px-4 py-3 text-sm text-white">{problem}</div>}
-            {symptoms && <div className="mb-3 ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-brand-green/90 px-4 py-3 text-sm text-white">{symptoms}</div>}
-            <label htmlFor="fisse-location" className="sr-only">Your location</label>
-            <input ref={inputRef} id="fisse-location" list="fisse-locations" value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Type your city or area" className="mb-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-brand-green" maxLength={100} required />
-            <datalist id="fisse-locations">
-              {LOCATIONS.map((item) => <option key={item} value={item} />)}
-            </datalist>
-            {error && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
-            <button type="submit" disabled={loading} className="w-full rounded-xl bg-brand-green px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-              {loading ? 'Finding professionals...' : 'Find a professional'}
-            </button>
-          </form>
-        )}
-
-        {step === 'result' && result && (
-          <div>
-            <div className={`mb-4 rounded-2xl px-4 py-3 text-sm leading-6 ${result.emergency ? 'bg-red-50 text-red-800' : 'bg-brand-light-gray'}`}>
-              {result.message}
-            </div>
-            <h3 className="mb-2 text-sm font-bold">{result.diyPossible ? 'Safe DIY checks to try' : 'Safety steps'}</h3>
-            <ul className="mb-5 space-y-2">
-              {result.solutions.map((solution) => (
-                <li key={solution} className="flex gap-2 text-sm leading-5">
-                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-orange" />
-                  <span>{solution}</span>
-                </li>
-              ))}
-            </ul>
-
-            {!professionalsRequested && (
-              <div className="mb-5 rounded-2xl border border-brand-green/15 bg-emerald-50 p-4">
-                {result.diyPossible ? (
-                  <>
-                    <p className="mb-3 text-sm font-bold">Did that fix the problem?</p>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <button type="button" onClick={() => setStep('resolved')} className="flex-1 rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
-                        Yes, it’s fixed
-                      </button>
-                      <button type="button" onClick={() => setStep('location')} className="flex-1 rounded-xl border border-brand-green px-3 py-2.5 text-sm font-bold text-brand-green">
-                        No, find a professional
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="mb-3 text-sm font-bold">This may need a skilled professional.</p>
-                    <button type="button" onClick={() => setStep('location')} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
-                      Find a professional
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-
-            {result.artisans.length > 0 && (
-              <div className="mb-4">
-                <h3 className="mb-2 text-sm font-bold">Recommended professionals</h3>
-                <div className="space-y-2">
-                  {result.artisans.map((artisan) => (
-                    <button key={artisan._id} type="button" onClick={() => router.push(`/artisan/${artisan.slug}`)} className="flex w-full items-center justify-between rounded-xl border border-gray-200 px-3 py-3 text-left hover:border-brand-green">
-                      <div>
-                        <div className="text-sm font-bold">{artisan.businessName}</div>
-                        <div className="text-xs text-brand-gray">{artisan.location}</div>
-                      </div>
-                      <div className="text-xs font-bold text-brand-orange">★ {artisan.averageRating?.toFixed(1) || 'New'}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {result.merchants.length > 0 && (
-              <div className="mb-4">
-                <h3 className="mb-2 text-sm font-bold">Trusted merchants for materials</h3>
-                <div className="space-y-2">
-                  {result.merchants.map((merchant) => (
-                    <button key={merchant._id} type="button" onClick={() => router.push(`/merchant/${merchant.slug}`)} className="flex w-full items-center justify-between rounded-xl border border-gray-200 px-3 py-3 text-left hover:border-brand-orange">
-                      <div>
-                        <div className="text-sm font-bold">{merchant.businessName}</div>
-                        <div className="text-xs text-brand-gray">{merchant.location}</div>
-                      </div>
-                      <div className="text-xs font-bold text-brand-orange">★ {merchant.averageRating?.toFixed(1) || 'New'}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {professionalsRequested && result.artisans.length === 0 && result.merchants.length === 0 && (
-              <button type="button" onClick={() => router.push(result.trade ? `/search?trade=${encodeURIComponent(result.trade)}${location ? `&location=${encodeURIComponent(location)}` : ''}` : '/search')} className="mb-4 w-full rounded-xl border border-brand-green px-4 py-3 text-sm font-bold text-brand-green">
-                Search all matching options
-              </button>
-            )}
-
-            <button type="button" onClick={reset} className="w-full text-center text-xs font-bold text-brand-gray hover:text-brand-green">Start a new problem</button>
-          </div>
-        )}
-
-        {step === 'resolved' && (
-          <div className="rounded-2xl bg-emerald-50 px-4 py-5 text-center">
-            <div className="mb-2 text-2xl text-brand-green" aria-hidden="true">✓</div>
-            <h3 className="mb-2 font-bold">Glad you got it sorted!</h3>
-            <p className="mb-4 text-sm text-brand-gray">If the problem returns or you want a professional, Fisse can help you find one.</p>
-            <button type="button" onClick={reset} className="rounded-xl bg-brand-green px-4 py-2.5 text-sm font-bold text-white">Start a new problem</button>
-          </div>
-        )}
+        {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
       </div>
     </div>
   );

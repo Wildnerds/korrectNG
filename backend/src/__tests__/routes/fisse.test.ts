@@ -1,11 +1,19 @@
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import fisseRoutes from '../../routes/fisse';
-import { ArtisanProfile, User } from '../../models';
+import { ArtisanProfile, FisseConversation, User } from '../../models';
 
 const app = express();
 app.use(express.json());
 app.use('/api/v1/fisse', fisseRoutes);
+process.env.JWT_SECRET = 'test-secret-key';
+const configuredGroqApiKey = process.env.GROQ_API_KEY;
+delete process.env.GROQ_API_KEY;
+
+afterAll(() => {
+  if (configuredGroqApiKey) process.env.GROQ_API_KEY = configuredGroqApiKey;
+});
 
 describe('Fisse DIY assistance', () => {
   it('returns safe DIY steps first and only searches professionals when requested', async () => {
@@ -79,5 +87,62 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.data.message).toContain('not enough to identify one');
     expect(response.body.data.solutions.join(' ')).not.toContain('isolate the inverter');
     expect(response.body.data.solutions.join(' ')).toContain('Do not touch or disconnect');
+  });
+
+  it('saves account-owned topic history and prevents another account from reading it', async () => {
+    const id = Date.now();
+    const owner = await User.create({
+      firstName: 'Fisse',
+      lastName: 'Owner',
+      email: `fisse-owner-${id}@test.local`,
+      phone: `080${String(id).slice(-8)}`,
+      password: 'TestPass123!',
+      role: 'customer',
+      isEmailVerified: true,
+    });
+    const otherUser = await User.create({
+      firstName: 'Other',
+      lastName: 'User',
+      email: `fisse-other-${id}@test.local`,
+      phone: `081${String(id).slice(-8)}`,
+      password: 'TestPass123!',
+      role: 'customer',
+      isEmailVerified: true,
+    });
+    const ownerToken = jwt.sign({ id: owner._id.toString() }, process.env.JWT_SECRET || 'test-secret-key');
+    const otherToken = jwt.sign({ id: otherUser._id.toString() }, process.env.JWT_SECRET || 'test-secret-key');
+
+    const created = await request(app)
+      .post('/api/v1/fisse/conversations')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ problem: 'An electrical wire is sparking' });
+
+    expect(created.status).toBe(201);
+    const conversationId = created.body.data._id;
+
+    const advice = await request(app)
+      .post('/api/v1/fisse/assist')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        problem: 'An electrical wire is sparking',
+        symptoms: 'It started today',
+        conversationId,
+        userMessage: 'It started today',
+      });
+
+    expect(advice.status).toBe(200);
+    const conversation = await FisseConversation.findById(conversationId).lean();
+    expect(conversation?.messages.map((message) => message.role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+    ]);
+
+    const unauthorizedRead = await request(app)
+      .get(`/api/v1/fisse/conversations/${conversationId}`)
+      .set('Authorization', `Bearer ${otherToken}`);
+
+    expect(unauthorizedRead.status).toBe(404);
   });
 });

@@ -65,5 +65,8 @@ export type { IMerchantReview } from './MerchantReview';
 export { default as Referral } from './Referral';
 export type { IReferral, ReferralStatus } from './Referral';
 
+export { default as FisseConversation } from './FisseConversation';
+export type { IFisseConversation, IFisseMessage } from './FisseConversation';
+
 export { MaterialsAdvanceRequest } from './MaterialsAdvanceRequest';
 export type { IMaterialsAdvanceRequest, IMaterialItem, AdvanceRequestStatus } from './MaterialsAdvanceRequest';

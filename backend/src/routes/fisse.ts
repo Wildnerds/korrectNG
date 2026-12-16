@@ -1,7 +1,29 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import { AuthRequest, optionalProtect, protect } from '../middleware/auth';
 import { ArtisanProfile, MerchantProfile } from '../models';
+import FisseConversation from '../models/FisseConversation';
+import { personalizeFisseSteps } from '../services/fisseAdvisor';
 
 const router = Router();
+const fisseLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Fisse is receiving too many requests. Please try again later.' },
+});
+
+const createConversationSchema = z.object({
+  problem: z.string().trim().min(1).max(500),
+});
+
+const saveMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().trim().min(1).max(4000),
+});
 
 interface Rule {
   keywords: string[];
@@ -212,21 +234,187 @@ function getSolarSolutions(text: string) {
   ];
 }
 
-router.post('/assist', async (req, res, next) => {
+router.get('/conversations', protect, async (req, res, next) => {
+  try {
+    const userId = (req as AuthRequest).user!._id;
+    const conversations = await FisseConversation.find({ user: userId })
+      .sort({ updatedAt: -1 })
+      .limit(30)
+      .select('_id title category messages updatedAt')
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      data: conversations.map((conversation) => ({
+        _id: conversation._id,
+        title: conversation.title,
+        category: conversation.category,
+        updatedAt: conversation.updatedAt,
+        lastMessage: conversation.messages[conversation.messages.length - 1]?.content || '',
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/conversations', protect, async (req, res, next) => {
+  try {
+    const validation = createConversationSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ success: false, error: validation.error.errors[0].message });
+    }
+
+    const problem = validation.data.problem;
+    const conversation = await FisseConversation.create({
+      user: (req as AuthRequest).user!._id,
+      title: problem.slice(0, 120),
+      problem,
+      symptoms: '',
+      messages: [
+        { role: 'user', content: problem },
+        { role: 'assistant', content: 'What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.' },
+      ],
+    });
+
+    res.status(201).json({
+      success: true,
+      data: { _id: conversation._id, title: conversation.title },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/conversations/:id', protect, async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid conversation ID.' });
+    }
+
+    const conversation = await FisseConversation.findOne({
+      _id: req.params.id,
+      user: (req as AuthRequest).user!._id,
+    }).lean();
+
+    if (!conversation) {
+      return res.status(404).json({ success: false, error: 'Fisse conversation not found.' });
+    }
+
+    res.status(200).json({ success: true, data: conversation });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/conversations/:id/messages', protect, async (req, res, next) => {
+  try {
+    const validation = saveMessageSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ success: false, error: validation.error.errors[0].message });
+    }
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid conversation ID.' });
+    }
+
+    const conversation = await FisseConversation.findOne({
+      _id: req.params.id,
+      user: (req as AuthRequest).user!._id,
+    });
+    if (!conversation) {
+      return res.status(404).json({ success: false, error: 'Fisse conversation not found.' });
+    }
+
+    conversation.messages.push({
+      role: validation.data.role,
+      content: validation.data.content,
+      createdAt: new Date(),
+    });
+    conversation.messages = conversation.messages.slice(-100);
+    await conversation.save();
+
+    res.status(201).json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/conversations/:id', protect, async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid conversation ID.' });
+    }
+
+    const deleted = await FisseConversation.findOneAndDelete({
+      _id: req.params.id,
+      user: (req as AuthRequest).user!._id,
+    });
+    if (!deleted) {
+      return res.status(404).json({ success: false, error: 'Fisse conversation not found.' });
+    }
+
+    res.status(200).json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => {
   try {
     const problem = typeof req.body?.problem === 'string' ? req.body.problem.trim().slice(0, 500) : '';
     const symptoms = typeof req.body?.symptoms === 'string' ? req.body.symptoms.trim().slice(0, 500) : '';
     const location = typeof req.body?.location === 'string' ? req.body.location.trim().slice(0, 100) : '';
+    const conversationId = typeof req.body?.conversationId === 'string' ? req.body.conversationId : '';
+    const userMessage = typeof req.body?.userMessage === 'string' ? req.body.userMessage.trim().slice(0, 1000) : '';
+    const clarificationUsed = req.body?.clarificationUsed === true;
     const findProfessionals = req.body?.findProfessionals === true;
+    const authRequest = req as AuthRequest;
 
     if (!problem) {
       return res.status(400).json({ success: false, error: 'Please describe the problem.' });
     }
 
+    let conversation = null;
+    if (conversationId) {
+      if (!authRequest.user) {
+        return res.status(401).json({ success: false, error: 'Sign in to save this Fisse conversation.' });
+      }
+      if (!mongoose.Types.ObjectId.isValid(conversationId)) {
+        return res.status(400).json({ success: false, error: 'Invalid conversation ID.' });
+      }
+      conversation = await FisseConversation.findOne({
+        _id: conversationId,
+        user: authRequest.user._id,
+      });
+      if (!conversation) {
+        return res.status(404).json({ success: false, error: 'Fisse conversation not found.' });
+      }
+    }
+
     const rule = classify(`${problem} ${symptoms}`);
     const normalized = `${problem} ${symptoms}`.toLowerCase();
     const emergency = EMERGENCY_KEYWORDS.some((keyword) => normalized.includes(keyword));
-    const solutions = rule.label === 'Solar power issue' ? getSolarSolutions(normalized) : rule.solutions;
+    let solutions = rule.label === 'Solar power issue' ? getSolarSolutions(normalized) : rule.solutions;
+    let clarifyingQuestion: string | null = null;
+
+    if (!findProfessionals && rule.diyPossible && !emergency) {
+      const personalized = await personalizeFisseSteps({
+        problem,
+        symptoms,
+        category: rule.label,
+        approvedSteps: solutions,
+        history: conversation?.messages.map((entry) => ({
+          role: entry.role,
+          content: entry.content,
+        })) || [],
+        allowClarification: !clarificationUsed,
+      });
+      if (personalized) {
+        solutions = personalized.solutions;
+        clarifyingQuestion = personalized.clarifyingQuestion;
+      }
+    }
+
     const artisans: any[] = [];
     const merchants: any[] = [];
 
@@ -271,22 +459,67 @@ router.post('/assist', async (req, res, next) => {
         ? `Here are verified options for the possible ${rule.label.toLowerCase()} you described.`
         : rule.label === 'Solar power issue'
           ? 'Solar faults can have several causes, and this description is not enough to identify one. Avoid electrical checks and share the observed symptom with a qualified installer.'
-        : rule.diyPossible
-          ? `Your description may involve ${rule.label.toLowerCase()}. I cannot confirm the cause from a description alone, but these are safe checks to try.`
-          : `Your description may involve ${rule.label.toLowerCase()}. It is safest to avoid attempting repairs yourself.`;
+          : rule.diyPossible
+            ? `Your description may involve ${rule.label.toLowerCase()}. I cannot confirm the cause from a description alone, but these are safe checks to try.`
+            : `Your description may involve ${rule.label.toLowerCase()}. It is safest to avoid attempting repairs yourself.`;
+
+    const result = {
+      category: rule.label,
+      trade: rule.trade,
+      merchantCategory: rule.merchantCategory,
+      emergency,
+      diyPossible: rule.diyPossible && !emergency,
+      professionalsRequested: findProfessionals,
+      message,
+      solutions,
+      clarifyingQuestion,
+      artisans: artisans.map((artisan) => ({
+        _id: artisan._id,
+        businessName: artisan.businessName,
+        slug: artisan.slug,
+        location: artisan.location,
+        averageRating: artisan.averageRating,
+        totalReviews: artisan.totalReviews,
+        trade: artisan.trade,
+      })),
+      merchants: merchants.map((merchant) => ({
+        _id: merchant._id,
+        businessName: merchant.businessName,
+        slug: merchant.slug,
+        location: merchant.location,
+        averageRating: merchant.averageRating,
+        totalReviews: merchant.totalReviews,
+        category: merchant.category,
+      })),
+    };
+
+    if (conversation) {
+      if (userMessage) {
+        conversation.messages.push({
+          role: 'user',
+          content: userMessage,
+          createdAt: new Date(),
+        });
+      }
+      conversation.category = rule.label;
+      conversation.symptoms = symptoms;
+      if (location) conversation.location = location;
+      conversation.lastResult = result;
+      conversation.messages.push({
+        role: 'assistant',
+        content: message,
+        data: result,
+        createdAt: new Date(),
+      });
+      conversation.messages = conversation.messages.slice(-100);
+      await conversation.save();
+    }
 
     res.status(200).json({
       success: true,
       data: {
-        category: rule.label,
-        trade: rule.trade,
-        merchantCategory: rule.merchantCategory,
-        emergency,
-        diyPossible: rule.diyPossible && !emergency,
-        message,
-        solutions,
-        artisans,
-        merchants,
+        ...result,
+        conversationId: conversation?._id.toString(),
       },
     });
   } catch (error) {
