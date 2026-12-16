@@ -27,7 +27,6 @@ interface FisseResult {
   emergency: boolean;
   diyPossible: boolean;
   professionalsRequested?: boolean;
-  aiUnavailable?: boolean;
   message: string;
   solutions: string[];
   clarifyingQuestion?: string | null;
@@ -515,11 +514,6 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                       </div>
                     )}
                     <p>{message.content}</p>
-                    {message.data?.aiUnavailable && (
-                      <p className="mt-2 text-xs text-brand-gray">
-                        Venice AI is unavailable right now, so I’m showing reviewed fallback guidance.
-                      </p>
-                    )}
                     {message.data?.clarifyingQuestion && (
                       <p className="mt-2 font-semibold">{message.data.clarifyingQuestion}</p>
                     )}

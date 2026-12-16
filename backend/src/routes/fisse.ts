@@ -452,8 +452,6 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       (rule.diyPossible || solarInstallationRequest)
         ? getInitialFollowUp(problem)
         : null;
-    let aiUnavailable = false;
-
     if (!findProfessionals && !emergency && (rule.diyPossible || solarInstallationRequest)) {
       const personalized = await generateFisseResponse({
         problem,
@@ -470,7 +468,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         if (personalized.message) message = personalized.message;
         solutions = personalized.solutions;
         clarifyingQuestion = personalized.clarifyingQuestion;
-      } else aiUnavailable = true;
+      }
     }
 
     const artisans: any[] = [];
@@ -519,7 +517,6 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       emergency,
       diyPossible: rule.diyPossible && !emergency,
       professionalsRequested: findProfessionals,
-      aiUnavailable,
       message,
       solutions,
       clarifyingQuestion,

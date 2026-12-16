@@ -50,7 +50,6 @@ describe('Fisse DIY assistance', () => {
 
     expect(advice.status).toBe(200);
     expect(advice.body.data.diyPossible).toBe(true);
-    expect(advice.body.data.aiUnavailable).toBe(true);
     expect(advice.body.data.solutions.join(' ')).toContain('filter');
     expect(advice.body.data.artisans).toHaveLength(0);
 
