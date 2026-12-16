@@ -75,6 +75,11 @@ const QUICK_PROBLEMS = [
   'I need building materials',
 ];
 
+function isGreetingOnly(message: string) {
+  const normalized = message.toLowerCase().replace(/[.,!?]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return /^(?:(?:hi|hello|hey|hiya|howdy)(?: (?:there|fisse))?|good (?:morning|afternoon|evening|day)|how are you)$/.test(normalized);
+}
+
 function isFisseResult(value: unknown): value is FisseResult {
   if (!value || typeof value !== 'object') return false;
   const result = value as Partial<FisseResult>;
@@ -175,6 +180,19 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
   const submitProblem = async (value: string) => {
     const cleaned = value.trim();
     if (!cleaned) return;
+    if (isGreetingOnly(cleaned)) {
+      setProblem('');
+      setStep('problem');
+      setShowHistory(false);
+      setError('');
+      setChatMessages((messages) => [
+        ...messages,
+        { role: 'user', content: cleaned },
+        { role: 'assistant', content: 'Hi! I’m Fisse. What problem can I help you with today?' },
+      ]);
+      return;
+    }
+
     setProblem(cleaned);
     setStep('symptoms');
     setShowHistory(false);
