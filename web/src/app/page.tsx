@@ -55,7 +55,7 @@ export default async function HomePage() {
                 width={176}
                 height={160}
                 priority
-                className="absolute bottom-0 right-1/2 h-[160px] w-[176px] translate-x-1/2 rounded-[36%] object-cover drop-shadow-2xl ring-1 ring-emerald-200/40"
+                className="absolute bottom-0 right-0 h-[160px] w-[176px] rounded-[36%] object-cover drop-shadow-2xl ring-1 ring-emerald-200/40"
               />
             </div>
           </div>
