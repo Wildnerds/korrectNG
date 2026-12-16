@@ -11,8 +11,8 @@ export default function HomeSearchExperience() {
 
   return (
     <section id="fisse" aria-label="Find help with Fisse or search professionals" className="mx-auto w-full max-w-5xl">
-      <div className="overflow-hidden rounded-2xl border border-white/60 bg-white shadow-[0_18px_48px_-20px_rgba(0,35,20,0.55)]">
-        <div role="group" aria-label="Find help" className="grid grid-cols-3 border-b border-gray-100 bg-white px-1.5 py-1.5 sm:px-3">
+      <div className="relative rounded-2xl border border-white/60 bg-white shadow-[0_18px_48px_-20px_rgba(0,35,20,0.55)]">
+        <div role="group" aria-label="Find help" className="grid grid-cols-3 rounded-t-2xl border-b border-gray-100 bg-white px-1.5 py-1.5 sm:px-3">
           <button
             type="button"
             aria-pressed={activeTab === 'fisse'}

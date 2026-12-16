@@ -16,7 +16,7 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#003c23] via-[#007747] to-[#00a560] py-3 text-white sm:py-4 lg:py-5">
+      <section className="relative overflow-x-clip overflow-y-visible bg-gradient-to-br from-[#003c23] via-[#007747] to-[#00a560] py-3 text-white sm:py-4 lg:py-5">
         <div className="pointer-events-none absolute -right-36 -top-40 h-[34rem] w-[34rem] rounded-full bg-emerald-300/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-52 -left-36 h-[34rem] w-[34rem] rounded-full bg-lime-300/10 blur-3xl" />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

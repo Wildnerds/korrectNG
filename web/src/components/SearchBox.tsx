@@ -276,7 +276,7 @@ export default function SearchBox({ initialTrade = '', initialLocation = '', var
 
             {/* Location Dropdown */}
             {showLocationDropdown && filteredLocations.length > 0 && (
-              <div className="absolute z-50 w-full mt-2 bg-white text-brand-black rounded-xl shadow-xl border border-gray-100 py-2 max-h-60 overflow-y-auto animate-fade-in animate-slide-down">
+              <div className="absolute z-50 w-full mt-2 bg-white text-brand-black rounded-xl shadow-xl border border-gray-100 py-2 max-h-32 md:max-h-60 overflow-y-auto animate-fade-in animate-slide-down">
                 {filteredLocations.map((loc) => (
                   <button
                     key={loc}
