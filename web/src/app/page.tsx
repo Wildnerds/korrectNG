@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import HomeSearchExperience from '@/components/HomeSearchExperience';
-import ArtisanCard from '@/components/ArtisanCard';
+import FeaturedProfessionalsSection from '@/components/FeaturedProfessionalsSection';
 import { serverFetch } from '@/lib/api';
 import type { ArtisanProfile } from '@korrectng/shared';
 
@@ -168,33 +168,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Featured Artisans */}
-      <section className="py-12 sm:py-20 bg-brand-light-gray">
-        <div className="max-w-7xl mx-auto px-4">
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-center mb-8 sm:mb-14">
-            Featured Verified Professionals
-          </h2>
-          {featuredArtisans.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 md:gap-8">
-              {featuredArtisans.map((artisan) => (
-                <ArtisanCard key={artisan._id} artisan={artisan} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-center text-brand-gray">
-              Featured professionals will appear here once the backend is connected.
-            </p>
-          )}
-          <div className="text-center mt-10">
-            <Link
-              href="/search"
-              className="inline-block px-8 py-3 bg-brand-green text-white rounded-md hover:bg-brand-green-dark transition-colors font-semibold"
-            >
-              View All Professionals
-            </Link>
-          </div>
-        </div>
-      </section>
+      <FeaturedProfessionalsSection artisans={featuredArtisans} />
 
       {/* Shop Materials & Equipment */}
       <section className="py-12 sm:py-20">
