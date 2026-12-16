@@ -7,7 +7,7 @@ import FisseExperience from '@/components/FisseExperience';
 import SearchBox from '@/components/SearchBox';
 
 export default function HomeSearchExperience() {
-  const [activeTab, setActiveTab] = useState<'fisse' | 'professionals'>('professionals');
+  const [activeTab, setActiveTab] = useState<'fisse' | 'professionals'>('fisse');
 
   useEffect(() => {
     const activateFisseFromHash = () => {

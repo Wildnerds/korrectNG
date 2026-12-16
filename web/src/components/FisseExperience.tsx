@@ -109,6 +109,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
   const [open, setOpen] = useState(!compact || autoOpen);
   const [step, setStep] = useState<'problem' | 'symptoms' | 'location' | 'result' | 'resolved'>('problem');
   const [problem, setProblem] = useState('');
+  const [hasStartedChat, setHasStartedChat] = useState(false);
   const [symptoms, setSymptoms] = useState('');
   const [location, setLocation] = useState('');
   const [loading, setLoading] = useState(false);
@@ -175,6 +176,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
   const startNewChat = () => {
     setStep('problem');
     setProblem('');
+    setHasStartedChat(false);
     setSymptoms('');
     setLocation('');
     setResult(null);
@@ -189,6 +191,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
   const submitProblem = async (value: string) => {
     const cleaned = value.trim();
     if (!cleaned) return;
+    setHasStartedChat(true);
     if (isGreetingOnly(cleaned)) {
       setProblem('');
       setStep('problem');
@@ -392,7 +395,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
   const transcript = chatMessages.length > 0
     ? chatMessages
-    : step === 'problem'
+    : step === 'problem' && hasStartedChat
       ? [{ role: 'assistant' as const, content: 'Hi, I’m Fisse. What problem would you like help solving?' }]
       : [];
 
@@ -504,7 +507,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
               <>
                 <form onSubmit={submitProblemForm} className="flex items-center gap-2 rounded-full border border-gray-200 bg-white p-1.5 focus-within:border-brand-green">
                   <span className="pl-2 text-xl text-brand-green" aria-hidden="true">✦</span>
-                  <input ref={inputRef} value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="Describe a repair or project..." className="min-w-0 flex-1 bg-transparent px-1 text-sm text-brand-black outline-none placeholder:text-gray-500" maxLength={500} />
+                  <input ref={inputRef} value={problem} onClick={() => setHasStartedChat(true)} onChange={(event) => { setProblem(event.target.value); setHasStartedChat(true); }} placeholder="Describe a repair or project..." className="min-w-0 flex-1 bg-transparent px-1 text-sm text-brand-black outline-none placeholder:text-gray-500" maxLength={500} />
                   <button type="submit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green text-white disabled:opacity-50" aria-label="Ask Fisse" disabled={!problem.trim() || loading}>
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-7-7 7 7-7 7" /></svg>
                   </button>
@@ -532,7 +535,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                   ))}
                 </div>
                 <div className="flex gap-2 rounded-2xl border border-gray-200 p-2 focus-within:border-brand-green">
-                  <input ref={inputRef} value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="Describe the problem..." className="min-w-0 flex-1 px-3 text-sm outline-none" maxLength={500} />
+                  <input ref={inputRef} value={problem} onClick={() => setHasStartedChat(true)} onChange={(event) => { setProblem(event.target.value); setHasStartedChat(true); }} placeholder="Describe the problem..." className="min-w-0 flex-1 px-3 text-sm outline-none" maxLength={500} />
                   <button type="submit" className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled={!problem.trim() || loading}>Send</button>
                 </div>
               </form>
