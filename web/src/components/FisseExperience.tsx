@@ -27,6 +27,7 @@ interface FisseResult {
   emergency: boolean;
   diyPossible: boolean;
   professionalsRequested?: boolean;
+  aiUnavailable?: boolean;
   message: string;
   solutions: string[];
   clarifyingQuestion?: string | null;
@@ -88,6 +89,12 @@ function isSolarInstallationRequest(message: string) {
   return mentionsSolar && requestsInstallation && !describesFault;
 }
 
+function isProfessionalRequest(message: string) {
+  const asksForHelp = /\b(?:find|recommend|show|connect|hire|book|get|need|want|looking for)\b/i.test(message);
+  const namesAProvider = /\b(?:professional|artisan|electrician|plumber|carpenter|mechanic|technician|installer|contractor|repairer|merchant)\b/i.test(message);
+  return asksForHelp && namesAProvider;
+}
+
 function isFisseResult(value: unknown): value is FisseResult {
   if (!value || typeof value !== 'object') return false;
   const result = value as Partial<FisseResult>;
@@ -119,7 +126,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [showHistory, setShowHistory] = useState(false);
-  const [clarification, setClarification] = useState('');
+  const [chatInput, setChatInput] = useState('');
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -183,7 +190,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setProfessionalsRequested(false);
     setChatMessages([]);
     setConversationId(null);
-    setClarification('');
+    setChatInput('');
     setShowHistory(false);
     setError('');
   };
@@ -206,29 +213,49 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     }
 
     setProblem(cleaned);
-    setStep('symptoms');
+    setStep('result');
     setShowHistory(false);
     setError('');
-    const followUp = isSolarInstallationRequest(cleaned)
-      ? 'To help find the right solar installer, what appliances or rooms do you need to power, and do you need backup during outages?'
-      : 'What symptoms are you noticing, or what happens when you use it? I’ll suggest safe checks first.';
-    setChatMessages([
-      { role: 'user', content: cleaned },
-      { role: 'assistant', content: followUp },
-    ]);
-
-    if (!user || authLoading) return;
+    setSymptoms('');
+    setResult(null);
+    setProfessionalsRequested(false);
+    setChatMessages([{ role: 'user', content: cleaned }]);
     setLoading(true);
+    let activeConversationId: string | null = null;
     try {
-      const response = await apiFetch<{ _id: string }>('/fisse/conversations', {
+      if (user && !authLoading) {
+        try {
+          const created = await apiFetch<{ _id: string }>('/fisse/conversations', {
+            method: 'POST',
+            body: JSON.stringify({ problem: cleaned }),
+          });
+          if (!created.data?._id) throw new Error('Fisse could not create a saved conversation.');
+          activeConversationId = created.data._id;
+          setConversationId(activeConversationId);
+          await refreshConversations();
+        } catch (err) {
+          setConversationId(null);
+          setError(err instanceof Error ? `${err.message} You can continue as a guest.` : 'Could not save this conversation. You can continue as a guest.');
+        }
+      } else {
+        setConversationId(null);
+      }
+
+      const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem: cleaned }),
+        body: JSON.stringify({
+          problem: cleaned,
+          conversationId: activeConversationId,
+          history: [{ role: 'user', content: cleaned }],
+        }),
       });
-      if (!response.data?._id) throw new Error('Fisse could not create a saved conversation.');
-      setConversationId(response.data._id);
-      await refreshConversations();
+      if (!response.data) throw new Error('Fisse could not prepare a response.');
+      setResult(response.data);
+      setChatMessages((messages) => [...messages, { role: 'assistant', content: response.data!.message, data: response.data }]);
+      if (user && activeConversationId) await refreshConversations();
     } catch (err) {
-      setError(err instanceof Error ? `${err.message} You can continue as a guest.` : 'Could not save this conversation. You can continue as a guest.');
+      setStep('problem');
+      setError(err instanceof Error ? err.message : 'Fisse could not prepare a response.');
     } finally {
       setLoading(false);
     }
@@ -252,7 +279,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem, symptoms, conversationId, userMessage }),
+        body: JSON.stringify({ problem, symptoms, conversationId, userMessage, history: chatMessages.slice(-12) }),
       });
       if (!response.data) throw new Error('Fisse could not prepare safe next steps.');
       setResult(response.data);
@@ -267,13 +294,20 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     }
   };
 
-  const answerClarification = async (event: FormEvent) => {
+  const sendFollowUp = async (event: FormEvent) => {
     event.preventDefault();
-    const answer = clarification.trim();
+    const answer = chatInput.trim();
     if (!answer) return;
-    const updatedSymptoms = [symptoms, answer].filter(Boolean).join(' ');
+    if (isProfessionalRequest(answer)) {
+      setChatInput('');
+      await saveStandaloneMessage('user', answer);
+      await requestProfessional();
+      return;
+    }
+
+    const updatedSymptoms = [symptoms, answer].filter(Boolean).join(' ').slice(-500);
     setSymptoms(updatedSymptoms);
-    setClarification('');
+    setChatInput('');
     setLoading(true);
     setError('');
     setChatMessages((messages) => [...messages, { role: 'user', content: answer }]);
@@ -285,7 +319,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
           symptoms: updatedSymptoms,
           conversationId,
           userMessage: answer,
-          clarificationUsed: true,
+          history: chatMessages.slice(-12),
         }),
       });
       if (!response.data) throw new Error('Fisse could not update its guidance.');
@@ -320,7 +354,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem, symptoms, location, findProfessionals: true, conversationId, userMessage }),
+        body: JSON.stringify({ problem, symptoms, location, findProfessionals: true, conversationId, userMessage, history: chatMessages.slice(-12) }),
       });
       if (!response.data) throw new Error('Fisse could not prepare a recommendation.');
       setResult(response.data);
@@ -355,6 +389,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
       setLocation(conversation.location || '');
       setResult(loadedResult);
       setProfessionalsRequested(Boolean(loadedResult?.professionalsRequested));
+      setChatInput('');
       setChatMessages(conversation.messages.map((message) => ({
         role: message.role,
         content: message.content,
@@ -480,6 +515,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                       </div>
                     )}
                     <p>{message.content}</p>
+                    {message.data?.aiUnavailable && (
+                      <p className="mt-2 text-xs text-brand-gray">
+                        Venice AI is unavailable right now, so I’m showing reviewed fallback guidance.
+                      </p>
+                    )}
                     {message.data?.clarifyingQuestion && (
                       <p className="mt-2 font-semibold">{message.data.clarifyingQuestion}</p>
                     )}
@@ -501,6 +541,13 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                   </div>
                 </div>
               ))}
+              {loading && (
+                <div className="flex justify-start">
+                  <div className="max-w-[90%] rounded-2xl rounded-tl-md bg-brand-light-gray px-4 py-3 text-sm text-brand-gray">
+                    Fisse is thinking through the safest next step...
+                  </div>
+                </div>
+              )}
             </div>
 
             {step === 'problem' && dense && (
@@ -578,14 +625,24 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
             {step === 'result' && result && (
               <div>
-                {!professionalsRequested && result.clarifyingQuestion && (
-                  <form onSubmit={answerClarification} className="mb-4 flex gap-2">
-                    <input ref={inputRef} value={clarification} onChange={(event) => setClarification(event.target.value)} placeholder="Your answer..." className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-brand-green" maxLength={500} disabled={loading} />
-                    <button type="submit" disabled={loading || !clarification.trim()} className="rounded-xl bg-brand-green px-3 py-2 text-sm font-bold text-white disabled:opacity-50">Reply</button>
+                {!professionalsRequested && !result.emergency && (result.diyPossible || result.intent === 'installation') && (
+                  <form onSubmit={sendFollowUp} className="mb-4 flex gap-2" aria-label="Continue the conversation with Fisse">
+                    <input
+                      ref={inputRef}
+                      value={chatInput}
+                      onChange={(event) => setChatInput(event.target.value)}
+                      placeholder={result.clarifyingQuestion ? 'Your answer...' : 'Ask a follow-up or share what happened...'}
+                      className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-brand-green"
+                      maxLength={500}
+                      disabled={loading}
+                    />
+                    <button type="submit" disabled={loading || !chatInput.trim()} className="rounded-xl bg-brand-green px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+                      {loading ? 'Thinking...' : result.clarifyingQuestion ? 'Reply' : 'Ask Fisse'}
+                    </button>
                   </form>
                 )}
 
-                {!professionalsRequested && (
+                {!professionalsRequested && !result.clarifyingQuestion && (
                   <div className="mb-5 rounded-2xl border border-brand-green/15 bg-emerald-50 p-4">
                     {result.diyPossible && !result.emergency ? (
                       <>

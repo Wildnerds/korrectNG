@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AuthRequest, optionalProtect, protect } from '../middleware/auth';
 import { ArtisanProfile, MerchantProfile } from '../models';
 import FisseConversation from '../models/FisseConversation';
-import { personalizeFisseSteps } from '../services/fisseAdvisor';
+import { generateFisseResponse } from '../services/fisseAdvisor';
 
 const router = Router();
 const fisseLimiter = rateLimit({
@@ -24,6 +24,12 @@ const saveMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string().trim().min(1).max(4000),
 });
+const assistHistorySchema = z.array(
+  z.object({
+    role: z.enum(['user', 'assistant']),
+    content: z.string().max(4000),
+  })
+).max(12);
 
 interface Rule {
   keywords: string[];
@@ -293,7 +299,6 @@ router.post('/conversations', protect, async (req, res, next) => {
       symptoms: '',
       messages: [
         { role: 'user', content: problem },
-        { role: 'assistant', content: getInitialFollowUp(problem) },
       ],
     });
 
@@ -386,8 +391,11 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
     const location = typeof req.body?.location === 'string' ? req.body.location.trim().slice(0, 100) : '';
     const conversationId = typeof req.body?.conversationId === 'string' ? req.body.conversationId : '';
     const userMessage = typeof req.body?.userMessage === 'string' ? req.body.userMessage.trim().slice(0, 1000) : '';
-    const clarificationUsed = req.body?.clarificationUsed === true;
     const findProfessionals = req.body?.findProfessionals === true;
+    const historyValidation = assistHistorySchema.safeParse(req.body?.history ?? []);
+    if (!historyValidation.success) {
+      return res.status(400).json({ success: false, error: 'Conversation history is invalid.' });
+    }
     const authRequest = req as AuthRequest;
 
     if (!problem) {
@@ -411,36 +419,58 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       }
     }
 
-    const rule = classify(`${problem} ${symptoms}`);
-    const normalized = `${problem} ${symptoms}`.toLowerCase();
+    const rule = classify(`${problem} ${symptoms} ${userMessage}`);
+    const normalized = `${problem} ${symptoms} ${userMessage}`.toLowerCase();
     const emergency = EMERGENCY_KEYWORDS.some((keyword) => normalized.includes(keyword));
     const solarInstallationRequest =
       rule.label === 'Solar power issue' &&
-      isSolarInstallationRequest(problem) &&
+      isSolarInstallationRequest(`${problem} ${symptoms} ${userMessage}`) &&
       !emergency;
     let solutions = solarInstallationRequest
       ? SOLAR_INSTALLATION_SOLUTIONS
       : rule.label === 'Solar power issue'
         ? getSolarSolutions(normalized)
         : rule.solutions;
-    let clarifyingQuestion: string | null = null;
+    let message = emergency
+      ? 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.'
+      : solarInstallationRequest
+        ? findProfessionals
+          ? 'Here are verified solar installers who can assess your home and recommend a suitable system.'
+          : 'You’re planning a solar installation. A qualified installer can size a system around the appliances, backup needs, and site conditions you describe.'
+        : findProfessionals
+          ? `Here are verified options for the possible ${rule.label.toLowerCase()} you described.`
+          : rule.label === 'Solar power issue'
+            ? 'Solar faults can have several causes, and this description is not enough to identify one. Avoid electrical checks and share the observed symptom with a qualified installer.'
+            : rule.diyPossible
+              ? `Your description may involve ${rule.label.toLowerCase()}. I cannot confirm the cause from a description alone, but these are safe checks to try.`
+              : `Your description may involve ${rule.label.toLowerCase()}. It is safest to avoid attempting repairs yourself.`;
+    let clarifyingQuestion: string | null =
+      !symptoms &&
+      !userMessage &&
+      !findProfessionals &&
+      !emergency &&
+      (rule.diyPossible || solarInstallationRequest)
+        ? getInitialFollowUp(problem)
+        : null;
+    let aiUnavailable = false;
 
-    if (!findProfessionals && rule.diyPossible && !emergency) {
-      const personalized = await personalizeFisseSteps({
+    if (!findProfessionals && !emergency && (rule.diyPossible || solarInstallationRequest)) {
+      const personalized = await generateFisseResponse({
         problem,
         symptoms,
+        userMessage,
         category: rule.label,
         approvedSteps: solutions,
-        history: conversation?.messages.map((entry) => ({
+        history: (conversation?.messages || historyValidation.data).map((entry) => ({
           role: entry.role,
           content: entry.content,
-        })) || [],
-        allowClarification: !clarificationUsed,
+        })),
       });
       if (personalized) {
+        if (personalized.message) message = personalized.message;
         solutions = personalized.solutions;
         clarifyingQuestion = personalized.clarifyingQuestion;
-      }
+      } else aiUnavailable = true;
     }
 
     const artisans: any[] = [];
@@ -481,20 +511,6 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       }
     }
 
-    const message = emergency
-      ? 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.'
-      : solarInstallationRequest
-        ? findProfessionals
-          ? 'Here are verified solar installers who can assess your home and recommend a suitable system.'
-          : 'You’re planning a solar installation. A qualified installer can size a system around the appliances, backup needs, and site conditions you described.'
-        : findProfessionals
-          ? `Here are verified options for the possible ${rule.label.toLowerCase()} you described.`
-          : rule.label === 'Solar power issue'
-            ? 'Solar faults can have several causes, and this description is not enough to identify one. Avoid electrical checks and share the observed symptom with a qualified installer.'
-            : rule.diyPossible
-              ? `Your description may involve ${rule.label.toLowerCase()}. I cannot confirm the cause from a description alone, but these are safe checks to try.`
-              : `Your description may involve ${rule.label.toLowerCase()}. It is safest to avoid attempting repairs yourself.`;
-
     const result = {
       category: rule.label,
       intent: solarInstallationRequest ? 'installation' : 'repair',
@@ -503,6 +519,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       emergency,
       diyPossible: rule.diyPossible && !emergency,
       professionalsRequested: findProfessionals,
+      aiUnavailable,
       message,
       solutions,
       clarifyingQuestion,

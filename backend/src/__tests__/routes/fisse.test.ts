@@ -8,11 +8,14 @@ const app = express();
 app.use(express.json());
 app.use('/api/v1/fisse', fisseRoutes);
 process.env.JWT_SECRET = 'test-secret-key';
-const configuredGroqApiKey = process.env.GROQ_API_KEY;
-delete process.env.GROQ_API_KEY;
+const configuredVeniceApiKey = process.env.VENICE_API_KEY;
+const configuredVeniceModel = process.env.VENICE_MODEL;
+delete process.env.VENICE_API_KEY;
+delete process.env.VENICE_MODEL;
 
 afterAll(() => {
-  if (configuredGroqApiKey) process.env.GROQ_API_KEY = configuredGroqApiKey;
+  if (configuredVeniceApiKey) process.env.VENICE_API_KEY = configuredVeniceApiKey;
+  if (configuredVeniceModel) process.env.VENICE_MODEL = configuredVeniceModel;
 });
 
 describe('Fisse DIY assistance', () => {
@@ -47,6 +50,7 @@ describe('Fisse DIY assistance', () => {
 
     expect(advice.status).toBe(200);
     expect(advice.body.data.diyPossible).toBe(true);
+    expect(advice.body.data.aiUnavailable).toBe(true);
     expect(advice.body.data.solutions.join(' ')).toContain('filter');
     expect(advice.body.data.artisans).toHaveLength(0);
 
@@ -90,6 +94,13 @@ describe('Fisse DIY assistance', () => {
   });
 
   it('handles a solar installation as a project rather than a fault', async () => {
+    const initialResponse = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I want to install a solar panel in my home' });
+
+    expect(initialResponse.status).toBe(200);
+    expect(initialResponse.body.data.clarifyingQuestion).toContain('appliances or rooms');
+
     const response = await request(app)
       .post('/api/v1/fisse/assist')
       .send({
@@ -144,7 +155,18 @@ describe('Fisse DIY assistance', () => {
     expect(created.status).toBe(201);
     const conversationId = created.body.data._id;
     const startedConversation = await FisseConversation.findById(conversationId).lean();
-    expect(startedConversation?.messages[1].content).toContain('appliances or rooms');
+    expect(startedConversation?.messages.map((message) => message.role)).toEqual(['user']);
+
+    const firstResponse = await request(app)
+      .post('/api/v1/fisse/assist')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        problem: 'I want to install a solar panel in my home',
+        conversationId,
+      });
+
+    expect(firstResponse.status).toBe(200);
+    expect(firstResponse.body.data.clarifyingQuestion).toContain('appliances or rooms');
 
     const advice = await request(app)
       .post('/api/v1/fisse/assist')
