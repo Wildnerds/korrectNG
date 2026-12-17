@@ -8,14 +8,22 @@ const app = express();
 app.use(express.json());
 app.use('/api/v1/fisse', fisseRoutes);
 process.env.JWT_SECRET = 'test-secret-key';
-const configuredVeniceApiKey = process.env.VENICE_API_KEY;
-const configuredVeniceModel = process.env.VENICE_MODEL;
+const configuredVeniceSettings = {
+  apiKey: process.env.VENICE_API_KEY,
+  firstModel: process.env.VENICE_FIRST_MODEL,
+  researchModel: process.env.VENICE_RESEARCH_MODEL,
+  visionModel: process.env.VENICE_VISION_MODEL,
+};
 delete process.env.VENICE_API_KEY;
-delete process.env.VENICE_MODEL;
+delete process.env.VENICE_FIRST_MODEL;
+delete process.env.VENICE_RESEARCH_MODEL;
+delete process.env.VENICE_VISION_MODEL;
 
 afterAll(() => {
-  if (configuredVeniceApiKey) process.env.VENICE_API_KEY = configuredVeniceApiKey;
-  if (configuredVeniceModel) process.env.VENICE_MODEL = configuredVeniceModel;
+  if (configuredVeniceSettings.apiKey) process.env.VENICE_API_KEY = configuredVeniceSettings.apiKey;
+  if (configuredVeniceSettings.firstModel) process.env.VENICE_FIRST_MODEL = configuredVeniceSettings.firstModel;
+  if (configuredVeniceSettings.researchModel) process.env.VENICE_RESEARCH_MODEL = configuredVeniceSettings.researchModel;
+  if (configuredVeniceSettings.visionModel) process.env.VENICE_VISION_MODEL = configuredVeniceSettings.visionModel;
 });
 
 describe('Fisse DIY assistance', () => {
@@ -77,6 +85,18 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.data.emergency).toBe(true);
     expect(response.body.data.diyPossible).toBe(false);
     expect(response.body.data.solutions.join(' ')).toContain('Do not attempt to open or repair');
+  });
+
+  it('rejects image data with a MIME type that does not match the actual image bytes', async () => {
+    const response = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({
+        problem: 'What is wrong with this?',
+        image: 'data:image/jpeg;base64,aGVsbG8=',
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toContain('valid JPEG, PNG, or WebP');
   });
 
   it('does not claim to find a professional when no verified match exists', async () => {

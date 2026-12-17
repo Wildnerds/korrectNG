@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-white rounded-lg shadow-sm p-8 md:p-12">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Privacy Policy</h1>
-          <p className="text-gray-500 mb-8">Last updated: February 9, 2026</p>
+          <p className="text-gray-500 mb-8">Last updated: December 17, 2026</p>
 
           <div className="prose prose-green max-w-none">
             <p>
@@ -89,9 +89,16 @@ export default function PrivacyPolicyPage() {
               <li>Payment processing (Paystack)</li>
               <li>ID verification (verification partners)</li>
               <li>Cloud hosting and storage (Cloudinary, MongoDB Atlas)</li>
+              <li>Fisse AI response generation and web research (Venice AI)</li>
               <li>Email delivery</li>
               <li>Analytics</li>
             </ul>
+            <p>
+              If you use Fisse, your conversation text and any photo you choose to attach are sent to Venice AI
+              to generate responses, analyze the image, or perform requested web research. Fisse photos are not
+              saved in your KorrectNG conversation history. Venice AI processes submitted content under its own
+              privacy terms.
+            </p>
 
             <h3>4.3 Legal Requirements</h3>
             <p>We may disclose information when required by law or to:</p>

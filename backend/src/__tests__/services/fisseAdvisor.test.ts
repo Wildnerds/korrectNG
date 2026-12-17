@@ -1,8 +1,13 @@
 import axios from 'axios';
 import { generateFisseResponse } from '../../services/fisseAdvisor';
 
-const originalApiKey = process.env.VENICE_API_KEY;
-const originalModel = process.env.VENICE_MODEL;
+const originalEnv = {
+  apiKey: process.env.VENICE_API_KEY,
+  baseUrl: process.env.VENICE_BASE_URL,
+  firstModel: process.env.VENICE_FIRST_MODEL,
+  researchModel: process.env.VENICE_RESEARCH_MODEL,
+  visionModel: process.env.VENICE_VISION_MODEL,
+};
 let post: jest.SpyInstance;
 
 const approvedSteps = [
@@ -10,9 +15,25 @@ const approvedSteps = [
   'Check that the air vents are not blocked.',
 ];
 
+const firstPassResponse = (needsDeeperSearch: boolean) => ({
+  message: 'A few safe checks may help narrow this down.',
+  relevantStepIndexes: [1, 99, 1],
+  clarifyingQuestion: 'Does the unit blow air at all?',
+  trade: 'hvac',
+  severity: 'moderate',
+  confidence: 0.8,
+  permitLikely: false,
+  toolsNeeded: [],
+  proBrief: 'Air conditioning is not cooling.',
+  needsDeeperSearch,
+});
+
 beforeEach(() => {
   process.env.VENICE_API_KEY = 'test-venice-key';
-  process.env.VENICE_MODEL = 'test-chat-model';
+  process.env.VENICE_BASE_URL = 'https://api.venice.ai/api/v1';
+  process.env.VENICE_FIRST_MODEL = 'test-first-model';
+  process.env.VENICE_RESEARCH_MODEL = 'test-specialist-model';
+  process.env.VENICE_VISION_MODEL = 'test-specialist-model';
   post = jest.spyOn(axios, 'post');
 });
 
@@ -21,31 +42,25 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  if (originalApiKey) process.env.VENICE_API_KEY = originalApiKey;
+  if (originalEnv.apiKey) process.env.VENICE_API_KEY = originalEnv.apiKey;
   else delete process.env.VENICE_API_KEY;
-  if (originalModel) process.env.VENICE_MODEL = originalModel;
-  else delete process.env.VENICE_MODEL;
+  if (originalEnv.baseUrl) process.env.VENICE_BASE_URL = originalEnv.baseUrl;
+  else delete process.env.VENICE_BASE_URL;
+  if (originalEnv.firstModel) process.env.VENICE_FIRST_MODEL = originalEnv.firstModel;
+  else delete process.env.VENICE_FIRST_MODEL;
+  if (originalEnv.researchModel) process.env.VENICE_RESEARCH_MODEL = originalEnv.researchModel;
+  else delete process.env.VENICE_RESEARCH_MODEL;
+  if (originalEnv.visionModel) process.env.VENICE_VISION_MODEL = originalEnv.visionModel;
+  else delete process.env.VENICE_VISION_MODEL;
 });
 
 describe('generateFisseResponse', () => {
-  it('uses Venice and maps only approved steps from its structured response', async () => {
-    post.mockResolvedValue({
+  it('uses the first-response model alone for straightforward text requests', async () => {
+    post.mockResolvedValueOnce({
       data: {
         choices: [{
-          message: {
-            content: JSON.stringify({
-              message: 'The room staying warm can have several causes.^1^',
-              relevantStepIndexes: [1, 99, 1],
-              clarifyingQuestion: 'Does the unit blow air at all?',
-            }),
-          },
+          message: { content: JSON.stringify(firstPassResponse(false)) },
         }],
-        venice_parameters: {
-          web_search_citations: [
-            { title: 'Official AC guidance', url: 'https://example.com/ac', date: '2026-12-17' },
-            { title: 'Unsafe URL', url: 'javascript:alert(1)' },
-          ],
-        },
       },
     } as never);
 
@@ -59,30 +74,93 @@ describe('generateFisseResponse', () => {
       history: [{ role: 'user', content: 'My AC is not cooling' }],
     });
 
+    expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith(
       'https://api.venice.ai/api/v1/chat/completions',
       expect.objectContaining({
-        model: 'test-chat-model',
+        model: 'test-first-model',
         response_format: expect.objectContaining({
           type: 'json_schema',
-          json_schema: expect.objectContaining({ name: 'fisse_response', strict: true }),
+          json_schema: expect.objectContaining({ name: 'fisse_first_response', strict: true }),
         }),
-        venice_parameters: {
-          include_venice_system_prompt: false,
-          enable_web_search: 'auto',
-          enable_web_citations: true,
-          web_search_provider: 'exa',
-        },
+        venice_parameters: { include_venice_system_prompt: false },
       }),
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: 'Bearer test-venice-key' }),
-        timeout: 12000,
+        timeout: 25000,
       })
     );
     expect(result).toEqual({
-      message: 'The room staying warm can have several causes.^1^',
+      message: 'A few safe checks may help narrow this down.',
       solutions: [approvedSteps[1]],
       clarifyingQuestion: 'Does the unit blow air at all?',
+      sources: [],
+    });
+  });
+
+  it('escalates flagged research and attached photos to the specialist model', async () => {
+    post
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: { content: JSON.stringify(firstPassResponse(true)) },
+          }],
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                message: 'The photo appears to show a damaged vent, but it does not confirm the cause.^1^',
+                relevantStepIndexes: [0],
+                clarifyingQuestion: null,
+              }),
+            },
+          }],
+          venice_parameters: {
+            web_search_citations: [
+              { title: 'Official AC guidance', url: 'https://example.com/ac', date: '2026-12-17' },
+            ],
+          },
+        },
+      } as never);
+
+    const imageDataUrl = 'data:image/jpeg;base64,/9j/2Q==';
+    const result = await generateFisseResponse({
+      problem: 'My AC is not cooling',
+      symptoms: 'The room is warm',
+      userMessage: 'Can you identify this vent?',
+      category: 'Air conditioning issue',
+      diyPossible: true,
+      approvedSteps,
+      history: [{ role: 'user', content: 'My AC is not cooling' }],
+      imageDataUrl,
+    });
+
+    expect(post).toHaveBeenCalledTimes(2);
+    const firstCall = post.mock.calls[0];
+    expect(firstCall[1].model).toBe('test-first-model');
+    expect(firstCall[1].messages[1].content).toContain('"imageAttached":true');
+    expect(firstCall[1].messages[1].content).not.toContain(imageDataUrl);
+    expect(firstCall[1].venice_parameters.enable_web_search).toBeUndefined();
+
+    const specialistCall = post.mock.calls[1];
+    expect(specialistCall[1].model).toBe('test-specialist-model');
+    expect(specialistCall[1].messages[1].content).toEqual([
+      expect.objectContaining({ type: 'text' }),
+      { type: 'image_url', image_url: { url: imageDataUrl } },
+    ]);
+    expect(specialistCall[1].venice_parameters).toEqual({
+      include_venice_system_prompt: false,
+      enable_web_search: 'on',
+      enable_web_citations: true,
+      web_search_provider: 'exa',
+    });
+    expect(result).toEqual({
+      message: 'The photo appears to show a damaged vent, but it does not confirm the cause.^1^',
+      solutions: [approvedSteps[0]],
+      clarifyingQuestion: null,
       sources: [{ title: 'Official AC guidance', url: 'https://example.com/ac' }],
     });
   });

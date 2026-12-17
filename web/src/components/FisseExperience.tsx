@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -44,6 +44,27 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   data?: FisseResult;
+  imageDataUrl?: string;
+}
+
+interface FisseImageAttachment {
+  dataUrl: string;
+  name: string;
+}
+
+const MAX_FISSE_IMAGE_BYTES = 4 * 1024 * 1024;
+const FISSE_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Could not read this image.'));
+    };
+    reader.onerror = () => reject(new Error('Could not read this image.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 interface ConversationSummary {
@@ -160,8 +181,73 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [chatInput, setChatInput] = useState('');
+  const [pendingImage, setPendingImage] = useState<FisseImageAttachment | null>(null);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (!FISSE_IMAGE_TYPES.includes(file.type)) {
+      setError('Choose a JPEG, PNG, or WebP image.');
+      return;
+    }
+    if (file.size > MAX_FISSE_IMAGE_BYTES) {
+      setError('Choose an image smaller than 4 MB.');
+      return;
+    }
+
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      setPendingImage({ dataUrl, name: file.name });
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read this image.');
+    }
+  };
+
+  const renderImagePicker = () => (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-brand-green hover:border-brand-green">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={handleImageSelected}
+            disabled={loading}
+          />
+          <span aria-hidden="true">＋</span>
+          Add photo
+        </label>
+        {pendingImage && (
+          <div className="flex min-w-0 items-center gap-2 rounded-lg bg-brand-light-gray p-1.5">
+            <Image
+              src={pendingImage.dataUrl}
+              alt="Selected photo preview"
+              width={40}
+              height={40}
+              unoptimized
+              className="h-10 w-10 rounded-md object-cover"
+            />
+            <span className="max-w-[150px] truncate text-xs text-brand-gray">{pendingImage.name}</span>
+            <button
+              type="button"
+              onClick={() => setPendingImage(null)}
+              disabled={loading}
+              className="rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+            >
+              Remove
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="mt-1 text-[10px] text-brand-gray">
+        JPEG, PNG or WebP up to 4 MB. Photos are sent to Venice for analysis and not saved in chat history.
+      </p>
+    </div>
+  );
 
   useEffect(() => {
     if (open) inputRef.current?.focus({ preventScroll: true });
@@ -225,6 +311,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setConversationId(null);
     setChatInput('');
     setShowHistory(false);
+    setPendingImage(null);
     setError('');
   };
 
@@ -232,7 +319,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     const cleaned = value.trim();
     if (!cleaned) return;
     setHasStartedChat(true);
-    if (isGreetingOnly(cleaned)) {
+    if (isGreetingOnly(cleaned) && !pendingImage) {
       setProblem('');
       setStep('problem');
       setShowHistory(false);
@@ -252,7 +339,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setSymptoms('');
     setResult(null);
     setProfessionalsRequested(false);
-    setChatMessages([{ role: 'user', content: cleaned }]);
+    setChatMessages([{ role: 'user', content: cleaned, imageDataUrl: pendingImage?.dataUrl }]);
     setLoading(true);
     let activeConversationId: string | null = null;
     try {
@@ -280,9 +367,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
           problem: cleaned,
           conversationId: activeConversationId,
           history: [{ role: 'user', content: cleaned }],
+          image: pendingImage?.dataUrl,
         }),
       });
       if (!response.data) throw new Error('Fisse could not prepare a response.');
+      setPendingImage(null);
       setResult(response.data);
       setChatMessages((messages) => [...messages, { role: 'assistant', content: response.data!.message, data: response.data }]);
       if (user && activeConversationId) await refreshConversations();
@@ -306,15 +395,17 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
         ? 'I’m not sure which appliances I need to power yet.'
         : 'I’m not sure what the symptoms are yet.'
     );
+    const imageDataUrl = pendingImage?.dataUrl;
     setLoading(true);
     setError('');
-    setChatMessages((messages) => [...messages, { role: 'user', content: userMessage }]);
+    setChatMessages((messages) => [...messages, { role: 'user', content: userMessage, imageDataUrl }]);
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem, symptoms, conversationId, userMessage, history: chatMessages.slice(-12) }),
+        body: JSON.stringify({ problem, symptoms, conversationId, userMessage, history: chatMessages.slice(-12), image: imageDataUrl }),
       });
       if (!response.data) throw new Error('Fisse could not prepare safe next steps.');
+      setPendingImage(null);
       setResult(response.data);
       setProfessionalsRequested(false);
       setChatMessages((messages) => [...messages, { role: 'assistant', content: response.data!.message, data: response.data }]);
@@ -329,9 +420,10 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
   const sendFollowUp = async (event: FormEvent) => {
     event.preventDefault();
-    const answer = chatInput.trim();
+    const attachment = pendingImage;
+    const answer = chatInput.trim() || (attachment ? 'Please inspect the attached photo.' : '');
     if (!answer) return;
-    if (isProfessionalRequest(answer)) {
+    if (isProfessionalRequest(answer) && !attachment) {
       setChatInput('');
       await saveStandaloneMessage('user', answer);
       await requestProfessional();
@@ -343,7 +435,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setChatInput('');
     setLoading(true);
     setError('');
-    setChatMessages((messages) => [...messages, { role: 'user', content: answer }]);
+    setChatMessages((messages) => [...messages, { role: 'user', content: answer, imageDataUrl: attachment?.dataUrl }]);
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
@@ -353,9 +445,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
           conversationId,
           userMessage: answer,
           history: chatMessages.slice(-12),
+          image: attachment?.dataUrl,
         }),
       });
       if (!response.data) throw new Error('Fisse could not update its guidance.');
+      setPendingImage(null);
       setResult(response.data);
       setChatMessages((messages) => [...messages, { role: 'assistant', content: response.data!.message, data: response.data }]);
       if (user) await refreshConversations();
@@ -416,6 +510,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
       const conversation = response.data;
       if (!conversation) throw new Error('Could not open this conversation.');
       const loadedResult = isFisseResult(conversation.lastResult) ? conversation.lastResult : null;
+      setPendingImage(null);
       setConversationId(conversation._id);
       setProblem(conversation.problem);
       setSymptoms(conversation.symptoms || '');
@@ -547,6 +642,16 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                         Fisse
                       </div>
                     )}
+                    {message.imageDataUrl && (
+                      <Image
+                        src={message.imageDataUrl}
+                        alt="Photo attached to this message"
+                        width={240}
+                        height={180}
+                        unoptimized
+                        className="mb-2 max-h-44 w-auto rounded-lg object-contain"
+                      />
+                    )}
                     <p>{renderCitedMessage(message.content, message.data?.sources || [])}</p>
                     {message.data?.clarifyingQuestion && (
                       <p className="mt-2 font-semibold">{message.data.clarifyingQuestion}</p>
@@ -594,6 +699,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
             {step === 'problem' && dense && (
               <>
+                <div className="mb-2">{renderImagePicker()}</div>
                 <form onSubmit={submitProblemForm} className="flex items-center gap-2 rounded-full border border-gray-200 bg-white p-1.5 focus-within:border-brand-green">
                   <span className="pl-2 text-xl text-brand-green" aria-hidden="true">✦</span>
                   <input ref={inputRef} value={problem} onClick={() => setHasStartedChat(true)} onChange={(event) => { setProblem(event.target.value); setHasStartedChat(true); }} placeholder="Describe a repair or project..." className="min-w-0 flex-1 bg-transparent px-1 text-sm text-brand-black outline-none placeholder:text-gray-500" maxLength={500} />
@@ -616,6 +722,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
             {step === 'problem' && !dense && (
               <form onSubmit={submitProblemForm}>
+                <div className="mb-3">{renderImagePicker()}</div>
                 <div className="mb-3 flex flex-wrap gap-2">
                   {QUICK_PROBLEMS.map((item) => (
                     <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="rounded-full border border-brand-green/20 bg-white px-3 py-2 text-xs font-semibold text-brand-green hover:bg-brand-green/5 disabled:opacity-50">
@@ -632,6 +739,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
             {step === 'symptoms' && (
               <form onSubmit={submitSymptoms}>
+                <div className="mb-3">{renderImagePicker()}</div>
                 <div className="flex gap-2 rounded-2xl border border-gray-200 p-2 focus-within:border-brand-green">
                   <input
                     ref={inputRef}
@@ -668,19 +776,22 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
             {step === 'result' && result && (
               <div>
                 {!professionalsRequested && !result.emergency && (
-                  <form onSubmit={sendFollowUp} className="mb-4 flex gap-2" aria-label="Continue the conversation with Fisse">
-                    <input
-                      ref={inputRef}
-                      value={chatInput}
-                      onChange={(event) => setChatInput(event.target.value)}
-                      placeholder={result.clarifyingQuestion ? 'Your answer...' : 'Ask a follow-up or share what happened...'}
-                      className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-brand-green"
-                      maxLength={500}
-                      disabled={loading}
-                    />
-                    <button type="submit" disabled={loading || !chatInput.trim()} className="rounded-xl bg-brand-green px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
-                      {loading ? 'Thinking...' : result.clarifyingQuestion ? 'Reply' : 'Ask Fisse'}
-                    </button>
+                  <form onSubmit={sendFollowUp} className="mb-4" aria-label="Continue the conversation with Fisse">
+                    <div className="mb-2">{renderImagePicker()}</div>
+                    <div className="flex gap-2">
+                      <input
+                        ref={inputRef}
+                        value={chatInput}
+                        onChange={(event) => setChatInput(event.target.value)}
+                        placeholder={result.clarifyingQuestion ? 'Your answer...' : 'Ask a follow-up or share what happened...'}
+                        className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-brand-green"
+                        maxLength={500}
+                        disabled={loading}
+                      />
+                      <button type="submit" disabled={loading || (!chatInput.trim() && !pendingImage)} className="rounded-xl bg-brand-green px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+                        {loading ? 'Thinking...' : result.clarifyingQuestion ? 'Reply' : 'Ask Fisse'}
+                      </button>
+                    </div>
                   </form>
                 )}
 
