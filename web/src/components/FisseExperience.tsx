@@ -243,9 +243,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
           </div>
         )}
       </div>
-      <p className="mt-1 text-[10px] text-brand-gray">
-        Add a photo up to 4 MB. It is sent to Venice AI for analysis and is not saved in your Fisse chat history.
-      </p>
+      {pendingImage && (
+        <p className="mt-1 text-[10px] text-brand-gray">
+          This photo will be sent to Venice AI for analysis when you send your message.
+        </p>
+      )}
     </div>
   );
 
