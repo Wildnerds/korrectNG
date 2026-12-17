@@ -26,7 +26,7 @@ interface FisseSource {
 
 interface FisseResult {
   category: string;
-  intent?: 'installation' | 'repair' | 'materials';
+  intent?: 'installation' | 'repair' | 'materials' | 'project';
   trade?: string;
   merchantCategory?: string;
   emergency: boolean;
@@ -160,7 +160,7 @@ function isFisseResult(value: unknown): value is FisseResult {
           typeof source.url === 'string' &&
           source.url.startsWith('https://')
         ))) &&
-    (result.intent === undefined || result.intent === 'installation' || result.intent === 'repair' || result.intent === 'materials')
+    (result.intent === undefined || result.intent === 'installation' || result.intent === 'repair' || result.intent === 'materials' || result.intent === 'project')
   );
 }
 
@@ -464,6 +464,8 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
       ? 'Where are you? I’ll look for a qualified professional. If anyone is in immediate danger, contact emergency services now.'
       : result?.intent === 'materials'
         ? 'Where should I look for verified merchants selling these materials?'
+      : result?.intent === 'project'
+        ? 'Where is the property? A renovation can involve several trades; tell me which parts you want changed so I can guide the search.'
       : result?.intent === 'installation'
         ? 'Where is the property? I’ll look for nearby verified solar installers.'
       : 'If the checks did not fix it, where are you? I’ll look for nearby verified professionals.';
@@ -474,6 +476,8 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     event.preventDefault();
     const professional = result?.intent === 'materials'
       ? 'verified merchants selling building materials'
+      : result?.intent === 'project'
+        ? 'a renovation professional'
       : result?.intent === 'installation'
         ? 'a qualified solar installer'
         : 'a professional';
@@ -803,7 +807,12 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
                 {!professionalsRequested && (
                   <div className="mb-5 rounded-2xl border border-brand-green/15 bg-emerald-50 p-4">
-                    {result.intent === 'materials' ? (
+                    {result.intent === 'project' ? (
+                      <>
+                        <p className="mb-2 text-sm font-bold">Let’s clarify the renovation scope before choosing materials or trades.</p>
+                        <p className="text-sm text-brand-gray">Tell me which changes matter most, along with any budget or finish preferences.</p>
+                      </>
+                    ) : result.intent === 'materials' ? (
                       <>
                         <p className="mb-3 text-sm font-bold">Would you like help finding these materials?</p>
                         <button type="button" onClick={() => void requestProfessional()} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">

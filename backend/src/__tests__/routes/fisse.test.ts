@@ -170,6 +170,20 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.data.clarifyingQuestion).not.toContain('symptoms');
   });
 
+  it('handles a kitchen renovation as a planning request rather than a repair problem', async () => {
+    const response = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I want to renovate my kitchen' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.intent).toBe('project');
+    expect(response.body.data.category).toBe('Home renovation or build project');
+    expect(response.body.data.message).toContain('A renovation or build can involve very different scopes');
+    expect(response.body.data.clarifyingQuestion).toContain('Which changes matter most in the space');
+    expect(response.body.data.clarifyingQuestion).not.toContain('symptoms');
+    expect(response.body.data.solutions.join(' ')).toContain('layout');
+  });
+
   it('saves account-owned topic history and prevents another account from reading it', async () => {
     const id = Date.now();
     const owner = await User.create({

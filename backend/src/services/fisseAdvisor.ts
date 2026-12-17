@@ -6,7 +6,7 @@ export interface FisseAdvisorInput {
   symptoms: string;
   userMessage: string;
   category: string;
-  intent: 'repair' | 'installation' | 'materials';
+  intent: 'repair' | 'installation' | 'materials' | 'project';
   diyPossible: boolean;
   approvedSteps: string[];
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -298,6 +298,8 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
             'Use natural, helpful Nigerian English. Give a clear 2–5 sentence response grounded only in the user’s text.',
             input.intent === 'materials'
               ? 'The user is asking about project materials, not reporting an equipment fault. Do not frame the request as a problem, diagnosis, symptoms, or troubleshooting. Help clarify the project, material requirements, measurements, and finish.'
+              : input.intent === 'project'
+                ? 'The user is planning a home renovation or build, not reporting a fault. Help turn the idea into a practical scope; ask about desired changes, priorities, measurements, budget, or finish instead of symptoms.'
               : 'For repair requests, distinguish safe observations from diagnosis and do not assume the user has a fault unless they described one.',
             'Never diagnose from insufficient evidence or invent facts, costs, timelines, regulations, tools, or provider availability.',
             'You cannot see attached images. If imageAttached is true, do not infer anything from the photo; explain that it will be reviewed by the vision assistant and set needsDeeperSearch to false unless current external facts are also needed.',
@@ -367,6 +369,8 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
             'Use natural, empathetic Nigerian English and keep the answer to 2–5 useful sentences.',
             input.intent === 'materials'
               ? 'This is a materials/project-planning request, not a fault report. Keep the answer focused on the project and materials; do not ask about symptoms or say you are troubleshooting.'
+              : input.intent === 'project'
+                ? 'This is a renovation-planning request, not a fault report. Focus on the proposed changes, priorities, and constraints; do not ask about symptoms or diagnose a malfunction.'
               : 'Do not describe a request as a malfunction unless the user reported one.',
             'Do not claim certainty from an image; describe only visible details and explain what cannot be determined remotely.',
             stage.image

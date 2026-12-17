@@ -57,6 +57,7 @@ interface Rule {
   keywords: string[];
   trade?: string;
   merchantCategory?: string;
+  intent?: 'materials' | 'project';
   label: string;
   solutions: string[];
   diyPossible: boolean;
@@ -146,6 +147,7 @@ const RULES: Rule[] = [
     keywords: ['cement', 'tile', 'tiles', 'paint', 'wood', 'roof', 'building', 'cement', 'sand', 'blocks', 'furniture'],
     trade: 'carpenter',
     merchantCategory: 'building-materials',
+    intent: 'materials',
     label: 'Building or materials need',
     solutions: [
       'Measure the area and write down what you want to build or repair.',
@@ -169,6 +171,19 @@ const RULES: Rule[] = [
     needsMerchant: false,
   },
 ];
+
+const HOME_PROJECT_RULE: Rule = {
+  keywords: [],
+  intent: 'project',
+  label: 'Home renovation or build project',
+  solutions: [
+    'List the changes that matter most in the space, such as layout, storage, surfaces, lighting, or finishes.',
+    'Measure the space and note any existing plumbing or electrical points, and set a rough budget before choosing materials.',
+    'For plumbing, electrical, gas, or structural changes, have a qualified professional assess the scope before work begins.',
+  ],
+  diyPossible: true,
+  needsMerchant: false,
+};
 
 const EMERGENCY_KEYWORDS = [
   'gas smell',
@@ -194,6 +209,10 @@ const SOLAR_INSTALLATION_SOLUTIONS = [
   'Note how many hours you use them and whether you need backup power during outages.',
   'Ask a qualified solar installer to assess your roof, wiring, shading, and backup needs before choosing equipment.',
 ];
+const HOME_PROJECT_PATTERN =
+  /\b(?:renovat(?:e|ion|ing)|remodel(?:ed|ing)?|redesign|redecorate|makeover|construct(?:ion|ing)?|build(?:ing)?|extend(?:ed|ing)?|extension)\b/i;
+const HOME_PROJECT_AREA_PATTERN =
+  /\b(?:kitchen|bathroom|bedroom|living room|dining room|house|home|apartment|office|shop|property|garage|room|space|cabinet|cupboard|shelf|shelves|deck|fence|shed|extension)\b/i;
 
 function matchesKeyword(text: string, keyword: string) {
   const phrase = keyword
@@ -208,7 +227,17 @@ function isSolarInstallationRequest(text: string) {
   return mentionsSolar && SOLAR_INSTALLATION_PATTERN.test(text) && !SOLAR_FAULT_PATTERN.test(text);
 }
 
+function isHomeProjectRequest(text: string) {
+  return HOME_PROJECT_PATTERN.test(text) && HOME_PROJECT_AREA_PATTERN.test(text);
+}
+
 function getInitialFollowUp(problem: string, rule: Rule) {
+  if (rule.intent === 'project') {
+    return 'Which changes matter most in the space, and what rough budget or finish are you aiming for?';
+  }
+  if (rule.intent === 'materials') {
+    return 'What are you building or repairing, and which materials do you need? If you have rough measurements, share those too.';
+  }
   if (rule.needsMerchant) {
     return 'What are you building or repairing, and which materials do you need? If you have rough measurements, share those too.';
   }
@@ -237,6 +266,13 @@ function classify(text: string) {
       best = rule;
       bestScore = score;
     }
+  }
+
+  if (
+    isHomeProjectRequest(normalized) &&
+    (!best || best.label === 'Building or materials need')
+  ) {
+    return HOME_PROJECT_RULE;
   }
 
   return best || {
@@ -458,7 +494,8 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       rule.label === 'Solar power issue' &&
       isSolarInstallationRequest(`${problem} ${symptoms} ${userMessage}`) &&
       !emergency;
-    const materialsRequest = rule.needsMerchant && !emergency;
+    const materialsRequest = rule.intent === 'materials' && !emergency;
+    const projectRequest = rule.intent === 'project' && !emergency;
     const explicitlyRequestsArtisan =
       /\b(?:artisan|carpenter|builder|contractor|professional|hire|book)\b/i.test(`${problem} ${symptoms} ${userMessage}`);
     let solutions = solarInstallationRequest
@@ -468,6 +505,8 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         : rule.solutions;
     let message = emergency
       ? 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.'
+      : projectRequest
+        ? 'A renovation or build can involve very different scopes, so let’s start with what you want to change in the space. I can help you organize the plan before you choose materials or trades.'
       : materialsRequest
         ? 'I can help you plan the materials for your project. What are you building or repairing, and do you have measurements or a preferred finish in mind?'
       : solarInstallationRequest
@@ -492,7 +531,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         symptoms,
         userMessage,
         category: rule.label,
-        intent: materialsRequest ? 'materials' : solarInstallationRequest ? 'installation' : 'repair',
+        intent: projectRequest ? 'project' : materialsRequest ? 'materials' : solarInstallationRequest ? 'installation' : 'repair',
         diyPossible: rule.diyPossible || solarInstallationRequest,
         approvedSteps: solutions,
         history: (conversation?.messages || historyValidation.data).map((entry) => ({
@@ -561,7 +600,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
 
     const result = {
       category: rule.label,
-      intent: solarInstallationRequest ? 'installation' : materialsRequest ? 'materials' : 'repair',
+      intent: projectRequest ? 'project' : solarInstallationRequest ? 'installation' : materialsRequest ? 'materials' : 'repair',
       trade: rule.trade,
       merchantCategory: rule.merchantCategory,
       emergency,
