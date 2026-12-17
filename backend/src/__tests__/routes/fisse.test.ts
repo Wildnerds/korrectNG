@@ -157,6 +157,19 @@ describe('Fisse DIY assistance', () => {
     expect(existingFault.body.data.message).toContain('identify the cause from this description alone');
   });
 
+  it('handles a materials request as project planning rather than troubleshooting', async () => {
+    const response = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I need building materials' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.intent).toBe('materials');
+    expect(response.body.data.message).toContain('plan the materials for your project');
+    expect(response.body.data.message).not.toContain('narrow this down');
+    expect(response.body.data.clarifyingQuestion).toContain('What are you building or repairing');
+    expect(response.body.data.clarifyingQuestion).not.toContain('symptoms');
+  });
+
   it('saves account-owned topic history and prevents another account from reading it', async () => {
     const id = Date.now();
     const owner = await User.create({

@@ -26,7 +26,7 @@ interface FisseSource {
 
 interface FisseResult {
   category: string;
-  intent?: 'installation' | 'repair';
+  intent?: 'installation' | 'repair' | 'materials';
   trade?: string;
   merchantCategory?: string;
   emergency: boolean;
@@ -160,7 +160,7 @@ function isFisseResult(value: unknown): value is FisseResult {
           typeof source.url === 'string' &&
           source.url.startsWith('https://')
         ))) &&
-    (result.intent === undefined || result.intent === 'installation' || result.intent === 'repair')
+    (result.intent === undefined || result.intent === 'installation' || result.intent === 'repair' || result.intent === 'materials')
   );
 }
 
@@ -244,7 +244,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
         )}
       </div>
       <p className="mt-1 text-[10px] text-brand-gray">
-        JPEG, PNG or WebP up to 4 MB. Photos are sent to Venice for analysis and not saved in chat history.
+        Add a photo up to 4 MB. It is sent to Venice AI for analysis and is not saved in your Fisse chat history.
       </p>
     </div>
   );
@@ -465,6 +465,8 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setError('');
     const prompt = result?.emergency
       ? 'Where are you? I’ll look for a qualified professional. If anyone is in immediate danger, contact emergency services now.'
+      : result?.intent === 'materials'
+        ? 'Where should I look for verified merchants selling these materials?'
       : result?.intent === 'installation'
         ? 'Where is the property? I’ll look for nearby verified solar installers.'
       : 'If the checks did not fix it, where are you? I’ll look for nearby verified professionals.';
@@ -473,7 +475,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
   const getRecommendations = async (event: FormEvent) => {
     event.preventDefault();
-    const professional = result?.intent === 'installation' ? 'a qualified solar installer' : 'a professional';
+    const professional = result?.intent === 'materials'
+      ? 'verified merchants selling building materials'
+      : result?.intent === 'installation'
+        ? 'a qualified solar installer'
+        : 'a professional';
     const userMessage = `Please find ${professional}${location.trim() ? ` near ${location.trim()}` : ''}.`;
     setLoading(true);
     setError('');
@@ -768,7 +774,10 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                   {LOCATIONS.map((item) => <option key={item} value={item} />)}
                 </datalist>
                 <button type="submit" disabled={loading} className="w-full rounded-xl bg-brand-green px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-                  {loading ? 'Finding professionals...' : result?.intent === 'installation' ? 'Find a solar installer' : 'Find a professional'}
+                  {loading
+                    ? result?.intent === 'materials' ? 'Finding merchants...' : 'Finding professionals...'
+                    : result?.intent === 'materials' ? 'Find materials'
+                      : result?.intent === 'installation' ? 'Find a solar installer' : 'Find a professional'}
                 </button>
               </form>
             )}
@@ -797,7 +806,14 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
                 {!professionalsRequested && (
                   <div className="mb-5 rounded-2xl border border-brand-green/15 bg-emerald-50 p-4">
-                    {result.diyPossible && !result.emergency && !result.clarifyingQuestion ? (
+                    {result.intent === 'materials' ? (
+                      <>
+                        <p className="mb-3 text-sm font-bold">Would you like help finding these materials?</p>
+                        <button type="button" onClick={() => void requestProfessional()} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
+                          Find building materials
+                        </button>
+                      </>
+                    ) : result.diyPossible && !result.emergency && !result.clarifyingQuestion ? (
                       <>
                         <p className="mb-3 text-sm font-bold">Did that fix the problem?</p>
                         <div className="flex flex-col gap-2 sm:flex-row">
@@ -855,8 +871,18 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                 )}
 
                 {professionalsRequested && result.artisans.length === 0 && result.merchants.length === 0 && (
-                  <button type="button" onClick={() => router.push(result.trade ? `/search?trade=${encodeURIComponent(result.trade)}${location ? `&location=${encodeURIComponent(location)}` : ''}` : '/search')} className="mb-4 w-full rounded-xl border border-brand-green px-4 py-3 text-sm font-bold text-brand-green">
-                    Search all matching options
+                  <button
+                    type="button"
+                    onClick={() => router.push(
+                      result.intent === 'materials'
+                        ? '/shop'
+                        : result.trade
+                          ? `/search?trade=${encodeURIComponent(result.trade)}${location ? `&location=${encodeURIComponent(location)}` : ''}`
+                          : '/search'
+                    )}
+                    className="mb-4 w-full rounded-xl border border-brand-green px-4 py-3 text-sm font-bold text-brand-green"
+                  >
+                    {result.intent === 'materials' ? 'Browse building materials' : 'Search all matching options'}
                   </button>
                 )}
 

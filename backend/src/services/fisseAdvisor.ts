@@ -6,6 +6,7 @@ export interface FisseAdvisorInput {
   symptoms: string;
   userMessage: string;
   category: string;
+  intent: 'repair' | 'installation' | 'materials';
   diyPossible: boolean;
   approvedSteps: string[];
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -263,6 +264,7 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
   }));
   const conversationContext = {
     category: input.category,
+    intent: input.intent,
     diyPossible: input.diyPossible,
     problem: safeProblem,
     symptoms: safeSymptoms,
@@ -294,6 +296,9 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
           content: [
             'You are Fisse, the first-response assistant for home maintenance and projects in Nigeria.',
             'Use natural, helpful Nigerian English. Give a clear 2–5 sentence response grounded only in the user’s text.',
+            input.intent === 'materials'
+              ? 'The user is asking about project materials, not reporting an equipment fault. Do not frame the request as a problem, diagnosis, symptoms, or troubleshooting. Help clarify the project, material requirements, measurements, and finish.'
+              : 'For repair requests, distinguish safe observations from diagnosis and do not assume the user has a fault unless they described one.',
             'Never diagnose from insufficient evidence or invent facts, costs, timelines, regulations, tools, or provider availability.',
             'You cannot see attached images. If imageAttached is true, do not infer anything from the photo; explain that it will be reviewed by the vision assistant and set needsDeeperSearch to false unless current external facts are also needed.',
             'The deterministic category, diyPossible flag, and approvedSteps are authoritative. You may only select relevantStepIndexes from approvedSteps; never invent or add repair actions. If diyPossible is false, provide no repair instructions.',
@@ -360,6 +365,9 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
           content: [
             'You are Fisse’s specialist assistant. Refine the first response using the supplied conversation, an attached image only when image data is present, and live web search only when enabled.',
             'Use natural, empathetic Nigerian English and keep the answer to 2–5 useful sentences.',
+            input.intent === 'materials'
+              ? 'This is a materials/project-planning request, not a fault report. Keep the answer focused on the project and materials; do not ask about symptoms or say you are troubleshooting.'
+              : 'Do not describe a request as a malfunction unless the user reported one.',
             'Do not claim certainty from an image; describe only visible details and explain what cannot be determined remotely.',
             stage.image
               ? 'You can inspect the attached image. Describe only what is visibly present; do not infer hidden conditions or claim a definitive diagnosis.'

@@ -208,7 +208,10 @@ function isSolarInstallationRequest(text: string) {
   return mentionsSolar && SOLAR_INSTALLATION_PATTERN.test(text) && !SOLAR_FAULT_PATTERN.test(text);
 }
 
-function getInitialFollowUp(problem: string) {
+function getInitialFollowUp(problem: string, rule: Rule) {
+  if (rule.needsMerchant) {
+    return 'What are you building or repairing, and which materials do you need? If you have rough measurements, share those too.';
+  }
   if (isSolarInstallationRequest(problem)) {
     return 'To help find the right solar installer, what appliances or rooms do you need to power, and do you need backup during outages?';
   }
@@ -455,6 +458,9 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       rule.label === 'Solar power issue' &&
       isSolarInstallationRequest(`${problem} ${symptoms} ${userMessage}`) &&
       !emergency;
+    const materialsRequest = rule.needsMerchant && !emergency;
+    const explicitlyRequestsArtisan =
+      /\b(?:artisan|carpenter|builder|contractor|professional|hire|book)\b/i.test(`${problem} ${symptoms} ${userMessage}`);
     let solutions = solarInstallationRequest
       ? SOLAR_INSTALLATION_SOLUTIONS
       : rule.label === 'Solar power issue'
@@ -462,6 +468,8 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         : rule.solutions;
     let message = emergency
       ? 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.'
+      : materialsRequest
+        ? 'I can help you plan the materials for your project. What are you building or repairing, and do you have measurements or a preferred finish in mind?'
       : solarInstallationRequest
         ? 'You’re planning a solar installation, and getting the size right starts with what you want to power and how much backup you need. I can help you work through those requirements; a qualified installer will need to assess the property before recommending equipment.'
         : rule.label === 'Solar power issue'
@@ -476,7 +484,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       !findProfessionals &&
       !emergency &&
       (rule.diyPossible || solarInstallationRequest)
-        ? getInitialFollowUp(problem)
+        ? getInitialFollowUp(problem, rule)
         : null;
     if (!findProfessionals && !emergency) {
       const personalized = await generateFisseResponse({
@@ -484,6 +492,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         symptoms,
         userMessage,
         category: rule.label,
+        intent: materialsRequest ? 'materials' : solarInstallationRequest ? 'installation' : 'repair',
         diyPossible: rule.diyPossible || solarInstallationRequest,
         approvedSteps: solutions,
         history: (conversation?.messages || historyValidation.data).map((entry) => ({
@@ -512,7 +521,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       if (location) artisanFilter.location = { $regex: location, $options: 'i' };
 
       const artisanLimit = emergency ? 2 : 4;
-      if (rule.trade) {
+      if (rule.trade && (!rule.needsMerchant || explicitlyRequestsArtisan)) {
         artisans.push(
           ...(await ArtisanProfile.find(artisanFilter)
             .sort({ averageRating: -1, totalReviews: -1, trustScore: -1 })
@@ -540,6 +549,8 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       const professionalCount = artisans.length + merchants.length;
       const professionalType = solarInstallationRequest
         ? 'solar installers'
+        : rule.needsMerchant && !explicitlyRequestsArtisan
+          ? 'merchants with building materials'
         : rule.trade
           ? `${rule.trade.replace(/-/g, ' ')} professionals`
           : 'matching professionals';
@@ -550,7 +561,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
 
     const result = {
       category: rule.label,
-      intent: solarInstallationRequest ? 'installation' : 'repair',
+      intent: solarInstallationRequest ? 'installation' : materialsRequest ? 'materials' : 'repair',
       trade: rule.trade,
       merchantCategory: rule.merchantCategory,
       emergency,
