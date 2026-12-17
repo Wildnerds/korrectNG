@@ -182,6 +182,82 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.data.clarifyingQuestion).toContain('Which changes matter most in the space');
     expect(response.body.data.clarifyingQuestion).not.toContain('symptoms');
     expect(response.body.data.solutions.join(' ')).toContain('layout');
+
+    const indirectProject = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I am thinking about updating my kitchen' });
+
+    expect(indirectProject.status).toBe(200);
+    expect(indirectProject.body.data.intent).toBe('project');
+    expect(indirectProject.body.data.message).not.toContain('troubleshooting');
+
+    const urgentFault = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I want to renovate my kitchen, but the socket is sparking' });
+
+    expect(urgentFault.status).toBe(200);
+    expect(urgentFault.body.data.category).toBe('Electrical issue');
+    expect(urgentFault.body.data.intent).toBe('repair');
+    expect(urgentFault.body.data.emergency).toBe(true);
+    expect(urgentFault.body.data.diyPossible).toBe(false);
+  });
+
+  it('distinguishes questions, installations, maintenance, and material shopping', async () => {
+    const question = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'What is the difference between ceramic and porcelain tiles?' });
+
+    expect(question.status).toBe(200);
+    expect(question.body.data.intent).toBe('question');
+    expect(question.body.data.category).toBe('Home-improvement question');
+    expect(question.body.data.solutions).toHaveLength(0);
+    expect(question.body.data.clarifyingQuestion).toBeNull();
+
+    const shopping = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I need to buy floor tiles' });
+
+    expect(shopping.status).toBe(200);
+    expect(shopping.body.data.intent).toBe('materials');
+
+    const installation = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I want to install a ceiling fan in my bedroom' });
+
+    expect(installation.status).toBe(200);
+    expect(installation.body.data.intent).toBe('installation');
+    expect(installation.body.data.message).toContain('planning an installation rather than reporting a fault');
+    expect(installation.body.data.solutions.join(' ')).toContain('qualified professional');
+
+    const maintenance = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'My air conditioner needs routine servicing' });
+
+    expect(maintenance.status).toBe(200);
+    expect(maintenance.body.data.intent).toBe('maintenance');
+    expect(maintenance.body.data.message).toContain('planned maintenance rather than a fault');
+    expect(maintenance.body.data.solutions.join(' ')).toContain('maintenance schedule');
+
+    const applianceFault = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'My washing machine is making a grinding noise' });
+
+    expect(applianceFault.status).toBe(200);
+    expect(applianceFault.body.data.category).toBe('Appliance issue');
+    expect(applianceFault.body.data.intent).toBe('repair');
+    expect(applianceFault.body.data.solutions.join(' ')).toContain('Do not remove covers');
+  });
+
+  it('asks for context instead of assuming an unclear request is a repair', async () => {
+    const response = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I need help' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.intent).toBe('clarify');
+    expect(response.body.data.message).toContain('repair, a project, installation, maintenance, or materials');
+    expect(response.body.data.clarifyingQuestion).toContain('What are you trying to do');
+    expect(response.body.data.message).not.toContain('narrow this down');
   });
 
   it('saves account-owned topic history and prevents another account from reading it', async () => {

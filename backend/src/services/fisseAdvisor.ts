@@ -6,7 +6,7 @@ export interface FisseAdvisorInput {
   symptoms: string;
   userMessage: string;
   category: string;
-  intent: 'repair' | 'installation' | 'materials' | 'project';
+  intent: 'repair' | 'installation' | 'materials' | 'project' | 'maintenance' | 'question' | 'clarify';
   diyPossible: boolean;
   approvedSteps: string[];
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -300,7 +300,15 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
               ? 'The user is asking about project materials, not reporting an equipment fault. Do not frame the request as a problem, diagnosis, symptoms, or troubleshooting. Help clarify the project, material requirements, measurements, and finish.'
               : input.intent === 'project'
                 ? 'The user is planning a home renovation or build, not reporting a fault. Help turn the idea into a practical scope; ask about desired changes, priorities, measurements, budget, or finish instead of symptoms.'
-              : 'For repair requests, distinguish safe observations from diagnosis and do not assume the user has a fault unless they described one.',
+              : input.intent === 'installation'
+                ? 'The user is planning an installation, not reporting a fault. Help clarify the item, location, compatibility, and when a qualified installer is needed.'
+                : input.intent === 'maintenance'
+                  ? 'The user is asking about planned maintenance, not reporting a fault. Help with maintenance preparation and ask about the item, model, or last service instead of troubleshooting.'
+                  : input.intent === 'question'
+                    ? 'The user is asking a general home-improvement question. Answer the question directly when the provided details are sufficient; do not turn it into a repair diagnosis.'
+                    : input.intent === 'clarify'
+                      ? 'The request is unclear. Ask what the user is trying to do and which item or space is involved; do not assume there is a fault.'
+                      : 'For repair requests, distinguish safe observations from diagnosis and do not assume the user has a fault unless they described one.',
             'Never diagnose from insufficient evidence or invent facts, costs, timelines, regulations, tools, or provider availability.',
             'You cannot see attached images. If imageAttached is true, do not infer anything from the photo; explain that it will be reviewed by the vision assistant and set needsDeeperSearch to false unless current external facts are also needed.',
             'The deterministic category, diyPossible flag, and approvedSteps are authoritative. You may only select relevantStepIndexes from approvedSteps; never invent or add repair actions. If diyPossible is false, provide no repair instructions.',
@@ -371,7 +379,15 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
               ? 'This is a materials/project-planning request, not a fault report. Keep the answer focused on the project and materials; do not ask about symptoms or say you are troubleshooting.'
               : input.intent === 'project'
                 ? 'This is a renovation-planning request, not a fault report. Focus on the proposed changes, priorities, and constraints; do not ask about symptoms or diagnose a malfunction.'
-              : 'Do not describe a request as a malfunction unless the user reported one.',
+                : input.intent === 'installation'
+                  ? 'This is an installation-planning request, not a fault report. Focus on scope, compatibility, and installer considerations; do not diagnose a malfunction.'
+                  : input.intent === 'maintenance'
+                    ? 'This is a planned-maintenance request, not a fault report. Focus on the service schedule and preparation; do not diagnose a malfunction.'
+                    : input.intent === 'question'
+                      ? 'Answer this as a home-improvement question, not as a repair request, unless the user explicitly described a fault.'
+                      : input.intent === 'clarify'
+                        ? 'The user’s goal is unclear. Ask one concise clarifying question without assuming a repair problem.'
+                        : 'Do not describe a request as a malfunction unless the user reported one.',
             'Do not claim certainty from an image; describe only visible details and explain what cannot be determined remotely.',
             stage.image
               ? 'You can inspect the attached image. Describe only what is visibly present; do not infer hidden conditions or claim a definitive diagnosis.'

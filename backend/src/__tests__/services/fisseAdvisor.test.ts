@@ -99,6 +99,31 @@ describe('generateFisseResponse', () => {
     });
   });
 
+  it('keeps informational questions out of repair framing', async () => {
+    post.mockResolvedValueOnce({
+      data: {
+        choices: [{
+          message: { content: JSON.stringify(firstPassResponse(false)) },
+        }],
+      },
+    } as never);
+
+    await generateFisseResponse({
+      problem: 'What is the difference between ceramic and porcelain tiles?',
+      symptoms: '',
+      userMessage: '',
+      category: 'Home-improvement question',
+      intent: 'question',
+      diyPossible: true,
+      approvedSteps: [],
+      history: [],
+    });
+
+    const systemPrompt = post.mock.calls[0][1].messages[0].content as string;
+    expect(systemPrompt).toContain('The user is asking a general home-improvement question');
+    expect(systemPrompt).not.toContain('For repair requests');
+  });
+
   it('escalates flagged research and attached photos to the specialist model', async () => {
     post
       .mockResolvedValueOnce({

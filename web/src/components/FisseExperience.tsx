@@ -26,7 +26,7 @@ interface FisseSource {
 
 interface FisseResult {
   category: string;
-  intent?: 'installation' | 'repair' | 'materials' | 'project';
+  intent?: 'installation' | 'repair' | 'materials' | 'project' | 'maintenance' | 'question' | 'clarify';
   trade?: string;
   merchantCategory?: string;
   emergency: boolean;
@@ -160,7 +160,7 @@ function isFisseResult(value: unknown): value is FisseResult {
           typeof source.url === 'string' &&
           source.url.startsWith('https://')
         ))) &&
-    (result.intent === undefined || result.intent === 'installation' || result.intent === 'repair' || result.intent === 'materials' || result.intent === 'project')
+    (result.intent === undefined || result.intent === 'installation' || result.intent === 'repair' || result.intent === 'materials' || result.intent === 'project' || result.intent === 'maintenance' || result.intent === 'question' || result.intent === 'clarify')
   );
 }
 
@@ -467,7 +467,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
       : result?.intent === 'project'
         ? 'Where is the property? A renovation can involve several trades; tell me which parts you want changed so I can guide the search.'
       : result?.intent === 'installation'
-        ? 'Where is the property? I’ll look for nearby verified solar installers.'
+        ? result.trade === 'solar-installer'
+          ? 'Where is the property? I’ll look for nearby verified solar installers.'
+          : 'Where is the property? I’ll look for a qualified professional for the installation.'
+      : result?.intent === 'maintenance'
+        ? 'Where is the property? I’ll look for a qualified professional for the maintenance work.'
       : 'If the checks did not fix it, where are you? I’ll look for nearby verified professionals.';
     await saveStandaloneMessage('assistant', prompt);
   };
@@ -479,7 +483,9 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
       : result?.intent === 'project'
         ? 'a renovation professional'
       : result?.intent === 'installation'
-        ? 'a qualified solar installer'
+        ? result.trade === 'solar-installer' ? 'a qualified solar installer' : 'a qualified installation professional'
+      : result?.intent === 'maintenance'
+        ? 'a qualified maintenance professional'
         : 'a professional';
     const userMessage = `Please find ${professional}${location.trim() ? ` near ${location.trim()}` : ''}.`;
     setLoading(true);
@@ -778,7 +784,8 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                   {loading
                     ? result?.intent === 'materials' ? 'Finding merchants...' : 'Finding professionals...'
                     : result?.intent === 'materials' ? 'Find materials'
-                      : result?.intent === 'installation' ? 'Find a solar installer' : 'Find a professional'}
+                      : result?.intent === 'installation' && result.trade === 'solar-installer' ? 'Find a solar installer'
+                        : result?.intent === 'maintenance' ? 'Find a maintenance professional' : 'Find a professional'}
                 </button>
               </form>
             )}
@@ -819,6 +826,26 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                           Find building materials
                         </button>
                       </>
+                    ) : result.intent === 'installation' ? (
+                      <>
+                        <p className="mb-3 text-sm font-bold">
+                          {result.trade === 'solar-installer'
+                            ? 'Connect with a qualified solar installer to plan your system.'
+                            : 'Would you like help finding a qualified professional for this installation?'}
+                        </p>
+                        <button type="button" onClick={() => void requestProfessional()} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
+                          {result.trade === 'solar-installer' ? 'Find a solar installer' : 'Find an installation professional'}
+                        </button>
+                      </>
+                    ) : result.intent === 'maintenance' ? (
+                      <>
+                        <p className="mb-3 text-sm font-bold">Would you like help finding a professional for this maintenance work?</p>
+                        <button type="button" onClick={() => void requestProfessional()} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
+                          Find a maintenance professional
+                        </button>
+                      </>
+                    ) : result.intent === 'question' || result.intent === 'clarify' ? (
+                      <p className="text-sm text-brand-gray">You can continue with a follow-up question or add more details in the chat.</p>
                     ) : result.diyPossible && !result.emergency && !result.clarifyingQuestion ? (
                       <>
                         <p className="mb-3 text-sm font-bold">Did that fix the problem?</p>
@@ -830,12 +857,10 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                     ) : (
                       <>
                         <p className="mb-3 text-sm font-bold">
-                          {result.intent === 'installation'
-                            ? 'Connect with a qualified solar installer to plan your system.'
-                            : 'This may need a skilled professional.'}
+                          This may need a skilled professional.
                         </p>
                         <button type="button" onClick={() => void requestProfessional()} className="w-full rounded-xl bg-brand-green px-3 py-2.5 text-sm font-bold text-white">
-                          {result.intent === 'installation' ? 'Find a solar installer' : 'Find a professional'}
+                          Find a professional
                         </button>
                       </>
                     )}
@@ -844,7 +869,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
                 {result.artisans.length > 0 && (
                   <div className="mb-4">
-                    <h3 className="mb-2 text-sm font-bold">{result.intent === 'installation' ? 'Recommended solar installers' : 'Recommended professionals'}</h3>
+                    <h3 className="mb-2 text-sm font-bold">{result.intent === 'installation' && result.trade === 'solar-installer' ? 'Recommended solar installers' : 'Recommended professionals'}</h3>
                     <div className="space-y-2">
                       {result.artisans.map((artisan) => (
                         <button key={artisan._id} type="button" onClick={() => router.push(`/artisan/${artisan.slug}`)} className="flex w-full items-center justify-between rounded-xl border border-gray-200 px-3 py-3 text-left hover:border-brand-green">

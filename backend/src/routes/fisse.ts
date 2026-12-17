@@ -57,7 +57,7 @@ interface Rule {
   keywords: string[];
   trade?: string;
   merchantCategory?: string;
-  intent?: 'materials' | 'project';
+  intent?: 'repair' | 'installation' | 'materials' | 'project' | 'maintenance' | 'question' | 'clarify';
   label: string;
   solutions: string[];
   diyPossible: boolean;
@@ -144,6 +144,18 @@ const RULES: Rule[] = [
     needsMerchant: false,
   },
   {
+    keywords: ['fridge', 'refrigerator', 'washing machine', 'washer', 'dryer', 'dishwasher', 'oven', 'stove', 'microwave', 'freezer', 'appliance'],
+    trade: 'appliance',
+    label: 'Appliance issue',
+    solutions: [
+      'If the appliance is smoking, sparking, unusually hot, or leaking near electricity, stop using it and keep clear.',
+      'Note the model number and any display code; check only the user guidance in its manual.',
+      'Do not remove covers or handle internal electrical or gas components. Contact a qualified appliance technician if the issue continues.',
+    ],
+    diyPossible: false,
+    needsMerchant: false,
+  },
+  {
     keywords: ['cement', 'tile', 'tiles', 'paint', 'wood', 'roof', 'building', 'cement', 'sand', 'blocks', 'furniture'],
     trade: 'carpenter',
     merchantCategory: 'building-materials',
@@ -185,6 +197,36 @@ const HOME_PROJECT_RULE: Rule = {
   needsMerchant: false,
 };
 
+const HOME_QUESTION_RULE: Rule = {
+  keywords: [],
+  intent: 'question',
+  label: 'Home-improvement question',
+  solutions: [],
+  diyPossible: true,
+  needsMerchant: false,
+};
+
+const GENERAL_HOME_REPAIR_RULE: Rule = {
+  keywords: [],
+  label: 'Home maintenance issue',
+  solutions: [
+    'Note where the damage is and when you first noticed it.',
+    'Avoid touching damaged wiring, wet areas, loose surfaces, or anything unstable.',
+    'If the damage is spreading or involves structure or utilities, stop using the area and ask a qualified professional to assess it.',
+  ],
+  diyPossible: true,
+  needsMerchant: false,
+};
+
+const HOME_CLARIFY_RULE: Rule = {
+  keywords: [],
+  intent: 'clarify',
+  label: 'Home-improvement request',
+  solutions: [],
+  diyPossible: true,
+  needsMerchant: false,
+};
+
 const EMERGENCY_KEYWORDS = [
   'gas smell',
   'gas leak',
@@ -209,10 +251,40 @@ const SOLAR_INSTALLATION_SOLUTIONS = [
   'Note how many hours you use them and whether you need backup power during outages.',
   'Ask a qualified solar installer to assess your roof, wiring, shading, and backup needs before choosing equipment.',
 ];
+const INSTALLATION_SOLUTIONS = [
+  'Confirm the item, location, dimensions, and finish before purchasing equipment or materials.',
+  'Check the manufacturer requirements and compatibility with existing fixtures or utilities.',
+  'Use a qualified professional for electrical, gas, plumbing, or structural installation work.',
+];
+const MAINTENANCE_SOLUTIONS = [
+  'Check the manufacturer’s maintenance schedule for the specific model or material.',
+  'Note when it was last serviced and any changes you have observed.',
+  'Use a qualified professional for work involving electrical, gas, refrigerant, plumbing, or structural components.',
+];
 const HOME_PROJECT_PATTERN =
-  /\b(?:renovat(?:e|ion|ing)|remodel(?:ed|ing)?|redesign|redecorate|makeover|construct(?:ion|ing)?|build(?:ing)?|extend(?:ed|ing)?|extension)\b/i;
+  /\b(?:construct(?:ion|ing)?|build(?:ing)?|extend(?:ed|ing)?|extension|upgrad(?:e|ed|ing)|updat(?:e|ed|ing)|replac(?:e|ed|ing)|redo|redid|add(?:ed|ing)?|paint(?:ed|ing)?|repaint(?:ed|ing)?|tile(?:d|ing)?|floor(?:ing)?|wallpaper|moderni[sz](?:e|ed|ing))\b/i;
 const HOME_PROJECT_AREA_PATTERN =
-  /\b(?:kitchen|bathroom|bedroom|living room|dining room|house|home|apartment|office|shop|property|garage|room|space|cabinet|cupboard|shelf|shelves|deck|fence|shed|extension)\b/i;
+  /\b(?:kitchen|bathroom|bedroom|living room|dining room|house|home|apartment|office|shop|property|garage|room|space|cabinet|cupboard|shelf|shelves|deck|fence|shed|extension|tile|floor|wall|roof|window|door)\b/i;
+const HOME_PROJECT_EXPLICIT_PATTERN =
+  /\b(?:renovat(?:e|ion|ing)|remodel(?:ed|ing)?|redesign|redecorate|makeover|refurbish(?:ed|ing)?)\b/i;
+const HOME_PROJECT_PLANNING_PATTERN =
+  /\b(?:want|wants|plan|planning|thinking of|thinking about|looking to|would like|need to|needs|going to|hope to|considering)\b/i;
+const HOME_CONSTRUCTION_PATTERN =
+  /\b(?:construct(?:ion|ing)?|build(?:ing)?|extend(?:ed|ing)?|extension)\b/i;
+const FAULT_INDICATOR_PATTERN =
+  /\b(?:not working|stopped working|stopped cooling|no longer cooling|broken|cracked|crack|damaged|loose|leaking|leak|clogged|jammed|tripped|sparking|burning|overheating|not cooling|no power|fault|error|smoke|peeling|sagging|rotted|rotten|damp|mould|mold|stuck|won't|doesn't|noisy|rattling|grinding|fix|repair|what(?:'s| is) wrong|problem with|having an issue)\b/i;
+const MATERIALS_NOUN_PATTERN =
+  /\b(?:building materials?|materials?|supplies|cement|tiles?|paint|wood|timber|sand|blocks?|furniture|roofing|flooring|adhesive|grout)\b/i;
+const MATERIALS_SHOPPING_PATTERN =
+  /\b(?:buy|purchase|order|source|shop|price|cost|how much|for sale|merchant|where can i get|where can i buy)\b/i;
+const MATERIALS_NEED_PATTERN =
+  /\b(?:need|want|looking for)\s+(?:(?:some|any|building|construction)\s+)?(?:materials?|supplies|cement|tiles?|paint|wood|timber|sand|blocks?|furniture|roofing|flooring|adhesive|grout)\b/i;
+const INSTALLATION_PATTERN =
+  /\b(?:install(?:ed|ing|ation)?|set[ -]?up|setup|fit(?:ting)?|mount(?:ing)?|upgrade|put in|replace|replacement|add)\b/i;
+const MAINTENANCE_PATTERN =
+  /\b(?:maintenance|maintain|servic(?:e|ing)|tune[ -]?up|clean(?:ing)?|routine check|preventive|filter)\b/i;
+const QUESTION_PATTERN =
+  /\b(?:what|why|how|which|can|could|should|is|are|do|does|will|would|where|when|who)\b/i;
 
 function matchesKeyword(text: string, keyword: string) {
   const phrase = keyword
@@ -228,12 +300,53 @@ function isSolarInstallationRequest(text: string) {
 }
 
 function isHomeProjectRequest(text: string) {
-  return HOME_PROJECT_PATTERN.test(text) && HOME_PROJECT_AREA_PATTERN.test(text);
+  return HOME_PROJECT_EXPLICIT_PATTERN.test(text) ||
+    (HOME_PROJECT_PATTERN.test(text) &&
+      HOME_PROJECT_AREA_PATTERN.test(text) &&
+      (HOME_PROJECT_PLANNING_PATTERN.test(text) ||
+        HOME_CONSTRUCTION_PATTERN.test(text) ||
+        /^\s*(?:please\s+)?(?:construct|build|extend|upgrade|update|replace|redo|add|paint|repaint|tile|floor|wallpaper|moderni[sz]e)\b/i.test(text)));
+}
+
+function isMaterialsRequest(text: string) {
+  return MATERIALS_NEED_PATTERN.test(text) ||
+    (MATERIALS_NOUN_PATTERN.test(text) && MATERIALS_SHOPPING_PATTERN.test(text));
+}
+
+function getRequestIntent(text: string, rule: Rule, emergency: boolean, solarInstallationRequest: boolean) {
+  if (emergency) return 'repair' as const;
+  if (solarInstallationRequest) return 'installation' as const;
+  if (FAULT_INDICATOR_PATTERN.test(text)) return 'repair' as const;
+  if (rule.intent === 'project') return 'project' as const;
+  if (rule.intent === 'materials' && isMaterialsRequest(text)) {
+    return 'materials' as const;
+  }
+  if (MAINTENANCE_PATTERN.test(text)) return 'maintenance' as const;
+  if (INSTALLATION_PATTERN.test(text)) return 'installation' as const;
+  if (QUESTION_PATTERN.test(text)) return 'question' as const;
+  if (rule.intent === 'materials') return 'materials' as const;
+  if (rule.label === 'General problem') return 'clarify' as const;
+  return 'repair' as const;
 }
 
 function getInitialFollowUp(problem: string, rule: Rule) {
+  if (rule.intent === 'clarify') {
+    return 'What are you trying to do, and which item or space is involved?';
+  }
+  if (rule.intent === 'maintenance') {
+    return 'What item needs maintenance, and when was it last serviced or checked?';
+  }
+  if (rule.intent === 'installation' && rule.label !== 'Solar power issue') {
+    return 'What are you planning to install, and where will it go?';
+  }
   if (rule.intent === 'project') {
     return 'Which changes matter most in the space, and what rough budget or finish are you aiming for?';
+  }
+  if (rule.intent === 'question') {
+    return null;
+  }
+  if (rule.label === 'Home maintenance issue') {
+    return 'Where is the damage, and when did you first notice it?';
   }
   if (rule.intent === 'materials') {
     return 'What are you building or repairing, and which materials do you need? If you have rough measurements, share those too.';
@@ -268,10 +381,12 @@ function classify(text: string) {
     }
   }
 
-  if (
-    isHomeProjectRequest(normalized) &&
-    (!best || best.label === 'Building or materials need')
-  ) {
+  const faultReported = FAULT_INDICATOR_PATTERN.test(normalized);
+  if (faultReported && (!best || best.label === 'Building or materials need')) {
+    return GENERAL_HOME_REPAIR_RULE;
+  }
+
+  if (isHomeProjectRequest(normalized) && !faultReported && !isMaterialsRequest(normalized)) {
     return HOME_PROJECT_RULE;
   }
 
@@ -487,52 +602,87 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       }
     }
 
-    const rule = classify(`${problem} ${symptoms} ${userMessage}`);
     const normalized = `${problem} ${symptoms} ${userMessage}`.toLowerCase();
     const emergency = EMERGENCY_KEYWORDS.some((keyword) => normalized.includes(keyword));
+    const matchedRule = classify(normalized);
     const solarInstallationRequest =
-      rule.label === 'Solar power issue' &&
-      isSolarInstallationRequest(`${problem} ${symptoms} ${userMessage}`) &&
+      matchedRule.label === 'Solar power issue' &&
+      isSolarInstallationRequest(normalized) &&
       !emergency;
-    const materialsRequest = rule.intent === 'materials' && !emergency;
-    const projectRequest = rule.intent === 'project' && !emergency;
+    const requestIntent = getRequestIntent(normalized, matchedRule, emergency, solarInstallationRequest);
+    const rule = requestIntent === 'question'
+      ? HOME_QUESTION_RULE
+      : requestIntent === 'clarify'
+        ? HOME_CLARIFY_RULE
+        : matchedRule;
+    const responseRule: Rule = requestIntent === 'maintenance'
+      ? { ...rule, intent: 'maintenance', label: 'Planned maintenance', diyPossible: true }
+      : requestIntent === 'installation' && !solarInstallationRequest
+        ? { ...rule, intent: 'installation', label: 'Planned installation', diyPossible: true }
+        : rule;
+    const materialsRequest = requestIntent === 'materials';
+    const projectRequest = requestIntent === 'project';
+    const maintenanceRequest = requestIntent === 'maintenance';
+    const installationRequest = requestIntent === 'installation';
+    const questionRequest = requestIntent === 'question';
     const explicitlyRequestsArtisan =
       /\b(?:artisan|carpenter|builder|contractor|professional|hire|book)\b/i.test(`${problem} ${symptoms} ${userMessage}`);
-    let solutions = solarInstallationRequest
-      ? SOLAR_INSTALLATION_SOLUTIONS
-      : rule.label === 'Solar power issue'
-        ? getSolarSolutions(normalized)
-        : rule.solutions;
-    let message = emergency
-      ? 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.'
-      : projectRequest
-        ? 'A renovation or build can involve very different scopes, so let’s start with what you want to change in the space. I can help you organize the plan before you choose materials or trades.'
-      : materialsRequest
-        ? 'I can help you plan the materials for your project. What are you building or repairing, and do you have measurements or a preferred finish in mind?'
-      : solarInstallationRequest
-        ? 'You’re planning a solar installation, and getting the size right starts with what you want to power and how much backup you need. I can help you work through those requirements; a qualified installer will need to assess the property before recommending equipment.'
-        : rule.label === 'Solar power issue'
-          ? 'Solar systems can fail in different ways, so I can’t identify the cause from this description alone. Let’s stick to what you can safely observe without touching the electrical equipment.'
-          : rule.diyPossible
-            ? 'I can help you narrow this down. I can’t tell the exact cause from a message alone, so let’s start with checks that are safe and easy to stop.'
-            : 'I understand this can be concerning. I can help you make sense of what you’ve noticed, but this may need a qualified professional rather than a repair attempt at home.';
+    let solutions: string[];
+    if (solarInstallationRequest) {
+      solutions = SOLAR_INSTALLATION_SOLUTIONS;
+    } else if (questionRequest || requestIntent === 'clarify') {
+      solutions = responseRule.solutions;
+    } else if (matchedRule.label === 'Solar power issue') {
+      solutions = getSolarSolutions(normalized);
+    } else if (installationRequest) {
+      solutions = INSTALLATION_SOLUTIONS;
+    } else if (maintenanceRequest) {
+      solutions = MAINTENANCE_SOLUTIONS;
+    } else {
+      solutions = responseRule.solutions;
+    }
+
+    let message: string;
+    if (emergency) {
+      message = 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.';
+    } else if (projectRequest) {
+      message = 'A renovation or build can involve very different scopes, so let’s start with what you want to change in the space. I can help you organize the plan before you choose materials or trades.';
+    } else if (materialsRequest) {
+      message = 'I can help you plan the materials for your project. What are you building or repairing, and do you have measurements or a preferred finish in mind?';
+    } else if (solarInstallationRequest) {
+      message = 'You’re planning a solar installation, and getting the size right starts with what you want to power and how much backup you need. I can help you work through those requirements; a qualified installer will need to assess the property before recommending equipment.';
+    } else if (installationRequest) {
+      message = 'It sounds like you’re planning an installation rather than reporting a fault. I can help you prepare the scope and identify when a qualified installer is needed.';
+    } else if (maintenanceRequest) {
+      message = 'This sounds like planned maintenance rather than a fault. I can help you prepare by checking the maintenance schedule and noting when the item was last serviced.';
+    } else if (questionRequest) {
+      message = 'I can help with that home-improvement question. I’ll focus on what you asked rather than treating it as a fault.';
+    } else if (requestIntent === 'clarify') {
+      message = 'I can help with a repair, a project, installation, maintenance, or materials. Tell me what you are trying to do and which item or space is involved.';
+    } else if (matchedRule.label === 'Solar power issue') {
+      message = 'Solar systems can fail in different ways, so I can’t identify the cause from this description alone. Let’s stick to what you can safely observe without touching the electrical equipment.';
+    } else if (responseRule.diyPossible) {
+      message = 'I can help you narrow this down. I can’t tell the exact cause from a message alone, so let’s start with checks that are safe and easy to stop.';
+    } else {
+      message = 'I understand this can be concerning. I can help you make sense of what you’ve noticed, but this may need a qualified professional rather than a repair attempt at home.';
+    }
     let sources: Array<{ title: string; url: string }> = [];
     let clarifyingQuestion: string | null =
       !symptoms &&
       !userMessage &&
       !findProfessionals &&
       !emergency &&
-      (rule.diyPossible || solarInstallationRequest)
-        ? getInitialFollowUp(problem, rule)
+      (responseRule.diyPossible || solarInstallationRequest)
+        ? getInitialFollowUp(problem, responseRule)
         : null;
     if (!findProfessionals && !emergency) {
       const personalized = await generateFisseResponse({
         problem,
         symptoms,
         userMessage,
-        category: rule.label,
-        intent: projectRequest ? 'project' : materialsRequest ? 'materials' : solarInstallationRequest ? 'installation' : 'repair',
-        diyPossible: rule.diyPossible || solarInstallationRequest,
+        category: responseRule.label,
+        intent: requestIntent,
+        diyPossible: responseRule.diyPossible || solarInstallationRequest,
         approvedSteps: solutions,
         history: (conversation?.messages || historyValidation.data).map((entry) => ({
           role: entry.role,
@@ -542,7 +692,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       });
       if (personalized) {
         if (personalized.message) message = personalized.message;
-        if (rule.diyPossible || solarInstallationRequest) solutions = personalized.solutions;
+        if (responseRule.diyPossible || solarInstallationRequest) solutions = personalized.solutions;
         clarifyingQuestion = personalized.clarifyingQuestion;
         sources = personalized.sources;
       }
@@ -556,11 +706,11 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         isPublished: true,
         verificationStatus: 'approved',
       };
-      if (rule.trade) artisanFilter.trade = rule.trade;
+      if (responseRule.trade) artisanFilter.trade = responseRule.trade;
       if (location) artisanFilter.location = { $regex: location, $options: 'i' };
 
       const artisanLimit = emergency ? 2 : 4;
-      if (rule.trade && (!rule.needsMerchant || explicitlyRequestsArtisan)) {
+      if (responseRule.trade && (!responseRule.needsMerchant || explicitlyRequestsArtisan)) {
         artisans.push(
           ...(await ArtisanProfile.find(artisanFilter)
             .sort({ averageRating: -1, totalReviews: -1, trustScore: -1 })
@@ -569,7 +719,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         );
       }
 
-      if (rule.needsMerchant && rule.merchantCategory) {
+      if (responseRule.needsMerchant && responseRule.merchantCategory) {
         const merchantFilter: any = {
           isPublished: true,
           verificationStatus: 'approved',
@@ -588,10 +738,10 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       const professionalCount = artisans.length + merchants.length;
       const professionalType = solarInstallationRequest
         ? 'solar installers'
-        : rule.needsMerchant && !explicitlyRequestsArtisan
+        : responseRule.needsMerchant && !explicitlyRequestsArtisan
           ? 'merchants with building materials'
-        : rule.trade
-          ? `${rule.trade.replace(/-/g, ' ')} professionals`
+        : responseRule.trade
+          ? `${responseRule.trade.replace(/-/g, ' ')} professionals`
           : 'matching professionals';
       message = professionalCount > 0
         ? `I found ${professionalCount} verified ${professionalType}${location ? ` near ${location}` : ''}. Take a look and see which profile feels right for your job.`
@@ -599,12 +749,12 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
     }
 
     const result = {
-      category: rule.label,
-      intent: projectRequest ? 'project' : solarInstallationRequest ? 'installation' : materialsRequest ? 'materials' : 'repair',
-      trade: rule.trade,
-      merchantCategory: rule.merchantCategory,
+      category: responseRule.label,
+      intent: requestIntent,
+      trade: responseRule.trade,
+      merchantCategory: responseRule.merchantCategory,
       emergency,
-      diyPossible: rule.diyPossible && !emergency,
+      diyPossible: responseRule.diyPossible && !emergency,
       professionalsRequested: findProfessionals,
       message,
       solutions,
