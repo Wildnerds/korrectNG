@@ -243,11 +243,6 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
           </div>
         )}
       </div>
-      {pendingImage && (
-        <p className="mt-1 text-[10px] text-brand-gray">
-          This photo will be sent to Venice AI for analysis when you send your message.
-        </p>
-      )}
     </div>
   );
 
