@@ -19,6 +19,11 @@ interface Recommendation {
   category?: string;
 }
 
+interface FisseSource {
+  title: string;
+  url: string;
+}
+
 interface FisseResult {
   category: string;
   intent?: 'installation' | 'repair';
@@ -30,6 +35,7 @@ interface FisseResult {
   message: string;
   solutions: string[];
   clarifyingQuestion?: string | null;
+  sources?: FisseSource[];
   artisans: Recommendation[];
   merchants: Recommendation[];
 }
@@ -94,6 +100,27 @@ function isProfessionalRequest(message: string) {
   return asksForHelp && namesAProvider;
 }
 
+function renderCitedMessage(content: string, sources: FisseSource[]) {
+  return content.split(/(\^\d+\^)/g).map((part, index) => {
+    const citation = /^\^(\d+)\^$/.exec(part);
+    const source = citation ? sources[Number(citation[1]) - 1] : undefined;
+    if (!citation || !source) return <span key={index}>{citation ? '' : part}</span>;
+
+    return (
+      <a
+        key={index}
+        href={source.url}
+        target="_blank"
+        rel="noreferrer"
+        title={source.title}
+        className="font-semibold text-brand-green underline"
+      >
+        [{citation[1]}]
+      </a>
+    );
+  });
+}
+
 function isFisseResult(value: unknown): value is FisseResult {
   if (!value || typeof value !== 'object') return false;
   const result = value as Partial<FisseResult>;
@@ -105,6 +132,13 @@ function isFisseResult(value: unknown): value is FisseResult {
     Array.isArray(result.solutions) &&
     Array.isArray(result.artisans) &&
     Array.isArray(result.merchants) &&
+    (result.sources === undefined ||
+      (Array.isArray(result.sources) &&
+        result.sources.every((source) =>
+          typeof source?.title === 'string' &&
+          typeof source.url === 'string' &&
+          source.url.startsWith('https://')
+        ))) &&
     (result.intent === undefined || result.intent === 'installation' || result.intent === 'repair')
   );
 }
@@ -513,7 +547,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                         Fisse
                       </div>
                     )}
-                    <p>{message.content}</p>
+                    <p>{renderCitedMessage(message.content, message.data?.sources || [])}</p>
                     {message.data?.clarifyingQuestion && (
                       <p className="mt-2 font-semibold">{message.data.clarifyingQuestion}</p>
                     )}
@@ -531,6 +565,20 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                       <ul className="mt-2 space-y-1 border-t border-black/5 pt-2">
                         {message.data.merchants.map((merchant) => <li key={merchant._id}>{merchant.businessName} — {merchant.location}</li>)}
                       </ul>
+                    ) : null}
+                    {message.data?.sources?.length ? (
+                      <div className="mt-3 border-t border-black/5 pt-2">
+                        <p className="mb-1 text-xs font-semibold text-brand-gray">Sources</p>
+                        <ul className="space-y-1">
+                          {message.data.sources.map((source, sourceIndex) => (
+                            <li key={`${source.url}-${sourceIndex}`}>
+                              <a href={source.url} target="_blank" rel="noreferrer" className="text-xs text-brand-green underline">
+                                [{sourceIndex + 1}] {source.title}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     ) : null}
                   </div>
                 </div>
@@ -619,7 +667,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
             {step === 'result' && result && (
               <div>
-                {!professionalsRequested && !result.emergency && (result.diyPossible || result.intent === 'installation') && (
+                {!professionalsRequested && !result.emergency && (
                   <form onSubmit={sendFollowUp} className="mb-4 flex gap-2" aria-label="Continue the conversation with Fisse">
                     <input
                       ref={inputRef}
@@ -636,9 +684,9 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                   </form>
                 )}
 
-                {!professionalsRequested && !result.clarifyingQuestion && (
+                {!professionalsRequested && (
                   <div className="mb-5 rounded-2xl border border-brand-green/15 bg-emerald-50 p-4">
-                    {result.diyPossible && !result.emergency ? (
+                    {result.diyPossible && !result.emergency && !result.clarifyingQuestion ? (
                       <>
                         <p className="mb-3 text-sm font-bold">Did that fix the problem?</p>
                         <div className="flex flex-col gap-2 sm:flex-row">

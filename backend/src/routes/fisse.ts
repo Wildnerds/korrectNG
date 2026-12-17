@@ -434,16 +434,13 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
     let message = emergency
       ? 'This may be urgent or unsafe. Move away from danger, stop using the affected equipment if safe, and contact emergency services if anyone is at immediate risk.'
       : solarInstallationRequest
-        ? findProfessionals
-          ? 'Here are verified solar installers who can assess your home and recommend a suitable system.'
-          : 'You’re planning a solar installation. A qualified installer can size a system around the appliances, backup needs, and site conditions you describe.'
-        : findProfessionals
-          ? `Here are verified options for the possible ${rule.label.toLowerCase()} you described.`
-          : rule.label === 'Solar power issue'
-            ? 'Solar faults can have several causes, and this description is not enough to identify one. Avoid electrical checks and share the observed symptom with a qualified installer.'
-            : rule.diyPossible
-              ? `Your description may involve ${rule.label.toLowerCase()}. I cannot confirm the cause from a description alone, but these are safe checks to try.`
-              : `Your description may involve ${rule.label.toLowerCase()}. It is safest to avoid attempting repairs yourself.`;
+        ? 'You’re planning a solar installation, and getting the size right starts with what you want to power and how much backup you need. I can help you work through those requirements; a qualified installer will need to assess the property before recommending equipment.'
+        : rule.label === 'Solar power issue'
+          ? 'Solar systems can fail in different ways, so I can’t identify the cause from this description alone. Let’s stick to what you can safely observe without touching the electrical equipment.'
+          : rule.diyPossible
+            ? 'I can help you narrow this down. I can’t tell the exact cause from a message alone, so let’s start with checks that are safe and easy to stop.'
+            : 'I understand this can be concerning. I can help you make sense of what you’ve noticed, but this may need a qualified professional rather than a repair attempt at home.';
+    let sources: Array<{ title: string; url: string }> = [];
     let clarifyingQuestion: string | null =
       !symptoms &&
       !userMessage &&
@@ -452,12 +449,13 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       (rule.diyPossible || solarInstallationRequest)
         ? getInitialFollowUp(problem)
         : null;
-    if (!findProfessionals && !emergency && (rule.diyPossible || solarInstallationRequest)) {
+    if (!findProfessionals && !emergency) {
       const personalized = await generateFisseResponse({
         problem,
         symptoms,
         userMessage,
         category: rule.label,
+        diyPossible: rule.diyPossible || solarInstallationRequest,
         approvedSteps: solutions,
         history: (conversation?.messages || historyValidation.data).map((entry) => ({
           role: entry.role,
@@ -466,8 +464,9 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       });
       if (personalized) {
         if (personalized.message) message = personalized.message;
-        solutions = personalized.solutions;
+        if (rule.diyPossible || solarInstallationRequest) solutions = personalized.solutions;
         clarifyingQuestion = personalized.clarifyingQuestion;
+        sources = personalized.sources;
       }
     }
 
@@ -507,6 +506,16 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
             .populate('user', 'firstName lastName avatar'))
         );
       }
+
+      const professionalCount = artisans.length + merchants.length;
+      const professionalType = solarInstallationRequest
+        ? 'solar installers'
+        : rule.trade
+          ? `${rule.trade.replace(/-/g, ' ')} professionals`
+          : 'matching professionals';
+      message = professionalCount > 0
+        ? `I found ${professionalCount} verified ${professionalType}${location ? ` near ${location}` : ''}. Take a look and see which profile feels right for your job.`
+        : `I couldn’t find verified ${professionalType}${location ? ` in ${location}` : ' in that area'} right now. You could try a nearby area or broaden the search.`;
     }
 
     const result = {
@@ -520,6 +529,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       message,
       solutions,
       clarifyingQuestion,
+      sources,
       artisans: artisans.map((artisan) => ({
         _id: artisan._id,
         businessName: artisan.businessName,

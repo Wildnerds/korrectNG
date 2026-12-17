@@ -34,12 +34,18 @@ describe('generateFisseResponse', () => {
         choices: [{
           message: {
             content: JSON.stringify({
-              message: 'The room staying warm can have several causes.',
+              message: 'The room staying warm can have several causes.^1^',
               relevantStepIndexes: [1, 99, 1],
               clarifyingQuestion: 'Does the unit blow air at all?',
             }),
           },
         }],
+        venice_parameters: {
+          web_search_citations: [
+            { title: 'Official AC guidance', url: 'https://example.com/ac', date: '2026-12-17' },
+            { title: 'Unsafe URL', url: 'javascript:alert(1)' },
+          ],
+        },
       },
     } as never);
 
@@ -48,6 +54,7 @@ describe('generateFisseResponse', () => {
       symptoms: 'The room is warm',
       userMessage: 'It still blows air.',
       category: 'Air conditioning issue',
+      diyPossible: true,
       approvedSteps,
       history: [{ role: 'user', content: 'My AC is not cooling' }],
     });
@@ -60,7 +67,12 @@ describe('generateFisseResponse', () => {
           type: 'json_schema',
           json_schema: expect.objectContaining({ name: 'fisse_response', strict: true }),
         }),
-        venice_parameters: { include_venice_system_prompt: false },
+        venice_parameters: {
+          include_venice_system_prompt: false,
+          enable_web_search: 'auto',
+          enable_web_citations: true,
+          web_search_provider: 'exa',
+        },
       }),
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: 'Bearer test-venice-key' }),
@@ -68,9 +80,10 @@ describe('generateFisseResponse', () => {
       })
     );
     expect(result).toEqual({
-      message: 'The room staying warm can have several causes.',
+      message: 'The room staying warm can have several causes.^1^',
       solutions: [approvedSteps[1]],
       clarifyingQuestion: 'Does the unit blow air at all?',
+      sources: [{ title: 'Official AC guidance', url: 'https://example.com/ac' }],
     });
   });
 
@@ -82,6 +95,7 @@ describe('generateFisseResponse', () => {
       symptoms: '',
       userMessage: '',
       category: 'Plumbing issue',
+      diyPossible: true,
       approvedSteps,
       history: [],
     });

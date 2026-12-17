@@ -79,6 +79,20 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.data.solutions.join(' ')).toContain('Do not attempt to open or repair');
   });
 
+  it('does not claim to find a professional when no verified match exists', async () => {
+    const response = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({
+        problem: 'My tap is leaking',
+        location: 'A location without listed profiles',
+        findProfessionals: true,
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.artisans).toHaveLength(0);
+    expect(response.body.data.message).toContain('couldn’t find verified');
+  });
+
   it('avoids overconfident or hazardous guidance for a vague solar issue', async () => {
     const response = await request(app)
       .post('/api/v1/fisse/assist')
@@ -87,7 +101,7 @@ describe('Fisse DIY assistance', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.category).toBe('Solar power issue');
     expect(response.body.data.diyPossible).toBe(false);
-    expect(response.body.data.message).toContain('not enough to identify one');
+    expect(response.body.data.message).toContain('identify the cause from this description alone');
     expect(response.body.data.solutions.join(' ')).not.toContain('isolate the inverter');
     expect(response.body.data.solutions.join(' ')).toContain('Do not touch or disconnect');
   });
@@ -120,7 +134,7 @@ describe('Fisse DIY assistance', () => {
 
     expect(existingFault.status).toBe(200);
     expect(existingFault.body.data.intent).toBe('repair');
-    expect(existingFault.body.data.message).toContain('not enough to identify one');
+    expect(existingFault.body.data.message).toContain('identify the cause from this description alone');
   });
 
   it('saves account-owned topic history and prevents another account from reading it', async () => {
