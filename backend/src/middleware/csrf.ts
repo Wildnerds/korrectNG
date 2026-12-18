@@ -43,6 +43,11 @@ function isExempt(req: Request): boolean {
   const authHeader = req.headers.authorization;
   const hasAuthCookie = !!req.cookies?.token;
 
+  // Guest Fisse requests do not create or modify account data.
+  if (req.method === 'POST' && req.path === '/api/v1/fisse/assist' && !hasAuthCookie) {
+    return true;
+  }
+
   if (authHeader?.startsWith('Bearer ') && !hasAuthCookie) {
     return true;
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
@@ -41,9 +42,16 @@ export default function Navbar() {
     <nav className="bg-white shadow-sm sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
-          <Link href="/" className="text-2xl font-bold">
-            <span className="text-brand-green">Korrect</span>
-            <span className="text-brand-orange">NG</span>
+          <Link href="/" aria-label="KorrectNG home" className="flex items-center gap-2 text-xl font-bold text-brand-green">
+            <Image
+              src="/images/korrectng-logo.png"
+              alt=""
+              width={54}
+              height={36}
+              className="h-10 w-[60px] rounded-md object-cover"
+              priority
+            />
+            <span>KorrectNG</span>
           </Link>
 
           <div className="hidden md:flex items-center gap-8">

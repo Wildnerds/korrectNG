@@ -4,6 +4,7 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import ReactMarkdown from 'react-markdown';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import { LOCATIONS } from '@korrectng/shared';
@@ -122,24 +123,28 @@ function isProfessionalRequest(message: string) {
 }
 
 function renderCitedMessage(content: string, sources: FisseSource[]) {
-  return content.split(/(\^\d+\^)/g).map((part, index) => {
-    const citation = /^\^(\d+)\^$/.exec(part);
-    const source = citation ? sources[Number(citation[1]) - 1] : undefined;
-    if (!citation || !source) return <span key={index}>{citation ? '' : part}</span>;
-
-    return (
-      <a
-        key={index}
-        href={source.url}
-        target="_blank"
-        rel="noreferrer"
-        title={source.title}
-        className="font-semibold text-brand-green underline"
-      >
-        [{citation[1]}]
-      </a>
-    );
+  const markdown = content.replace(/\^(\d+)\^/g, (citation, index: string) => {
+    const source = sources[Number(index) - 1];
+    return source ? `[${index}](<${source.url}>)` : '';
   });
+
+  return (
+    <ReactMarkdown
+      components={{
+        p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+        ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
+        ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
+        li: ({ children }) => <li className="font-normal">{children}</li>,
+        a: ({ href, children }) => (
+          <a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-green underline">
+            {children}
+          </a>
+        ),
+      }}
+    >
+      {markdown}
+    </ReactMarkdown>
+  );
 }
 
 function isFisseResult(value: unknown): value is FisseResult {
@@ -665,9 +670,15 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                         className="mb-2 max-h-44 w-auto rounded-lg object-contain"
                       />
                     )}
-                    <p>{renderCitedMessage(message.content, message.data?.sources || [])}</p>
+                    <div className={message.role === 'assistant' ? '' : 'whitespace-pre-wrap'}>
+                      {message.role === 'assistant'
+                        ? renderCitedMessage(message.content, message.data?.sources || [])
+                        : message.content}
+                    </div>
                     {message.data?.clarifyingQuestion && (
-                      <p className="mt-2 font-semibold">{message.data.clarifyingQuestion}</p>
+                      <div className="mt-2 font-semibold">
+                        {renderCitedMessage(message.data.clarifyingQuestion, message.data.sources || [])}
+                      </div>
                     )}
                     {message.data?.solutions?.length ? (
                       <ul className="mt-2 space-y-1.5 border-t border-black/5 pt-2">

@@ -330,6 +330,18 @@ function getRequestIntent(text: string, rule: Rule, emergency: boolean, solarIns
 }
 
 function getInitialFollowUp(problem: string, rule: Rule) {
+  if (rule.label === 'Vehicle issue') {
+    return [
+      'What happened (did it stop while driving, refuse to start, overheat, or lose power), and what make, model, and year is it?',
+      '',
+      'When you try to start it, what happens?',
+      '- Engine cranks but will not start',
+      '- Just clicks',
+      '- Nothing happens',
+      '- Engine starts but switches off',
+      '- Dashboard lights come on, but the engine will not turn',
+    ].join('\n');
+  }
   if (rule.intent === 'clarify') {
     return 'What are you trying to do, and which item or space is involved?';
   }
@@ -661,6 +673,8 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       message = 'I can help with a repair, a project, installation, maintenance, or materials. Tell me what you are trying to do and which item or space is involved.';
     } else if (matchedRule.label === 'Solar power issue') {
       message = 'Solar systems can fail in different ways, so I can’t identify the cause from this description alone. Let’s stick to what you can safely observe without touching the electrical equipment.';
+    } else if (matchedRule.label === 'Vehicle issue') {
+      message = 'Sorry to hear your car broke down. Let’s figure out what happened before deciding what help you need.\n\nFirst, are you safely off the road? If you’re in traffic, move to a safer spot only if you can do so safely, switch on your hazard lights, and stay clear of traffic. Avoid standing behind the vehicle.\n\nWe’ll work through the safest next step together.';
     } else if (responseRule.diyPossible) {
       message = 'I can help you narrow this down. I can’t tell the exact cause from a message alone, so let’s start with checks that are safe and easy to stop.';
     } else {
@@ -672,7 +686,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       !userMessage &&
       !findProfessionals &&
       !emergency &&
-      (responseRule.diyPossible || solarInstallationRequest)
+      (responseRule.diyPossible || solarInstallationRequest || responseRule.label === 'Vehicle issue')
         ? getInitialFollowUp(problem, responseRule)
         : null;
     if (!findProfessionals && !emergency) {

@@ -1,12 +1,19 @@
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import fisseRoutes from '../../routes/fisse';
+import { csrfProtection } from '../../middleware/csrf';
 import { ArtisanProfile, FisseConversation, User } from '../../models';
 
 const app = express();
 app.use(express.json());
 app.use('/api/v1/fisse', fisseRoutes);
+const csrfProtectedApp = express();
+csrfProtectedApp.use(express.json());
+csrfProtectedApp.use(cookieParser());
+csrfProtectedApp.use(csrfProtection);
+csrfProtectedApp.use('/api/v1/fisse', fisseRoutes);
 process.env.JWT_SECRET = 'test-secret-key';
 const configuredVeniceSettings = {
   apiKey: process.env.VENICE_API_KEY,
@@ -85,6 +92,39 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.data.emergency).toBe(true);
     expect(response.body.data.diyPossible).toBe(false);
     expect(response.body.data.solutions.join(' ')).toContain('Do not attempt to open or repair');
+  });
+
+  it('allows guest Fisse assistance without CSRF while keeping cookie-authenticated requests protected', async () => {
+    const guestResponse = await request(csrfProtectedApp)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'I want to renovate my kitchen' });
+
+    expect(guestResponse.status).toBe(200);
+    expect(guestResponse.body.data.intent).toBe('project');
+
+    const authenticatedResponse = await request(csrfProtectedApp)
+      .post('/api/v1/fisse/assist')
+      .set('Cookie', 'token=authenticated-session; csrf_token=stale-token')
+      .set('X-CSRF-Token', 'different-token')
+      .send({ problem: 'I want to renovate my kitchen' });
+
+    expect(authenticatedResponse.status).toBe(403);
+    expect(authenticatedResponse.body.error).toBe('CSRF token invalid');
+  });
+
+  it('starts a vehicle breakdown chat with empathy, a safety check, and concrete questions', async () => {
+    const response = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem: 'My car broke down' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.message).toContain('Sorry to hear your car broke down');
+    expect(response.body.data.message).toContain('hazard lights');
+    expect(response.body.data.message).toContain('Avoid standing behind the vehicle');
+    expect(response.body.data.message).toContain('safest next step together');
+    expect(response.body.data.clarifyingQuestion).toContain('make, model, and year');
+    expect(response.body.data.clarifyingQuestion).toContain('Just clicks');
+    expect(response.body.data.clarifyingQuestion).toContain('- Nothing happens');
   });
 
   it('rejects image data with a MIME type that does not match the actual image bytes', async () => {

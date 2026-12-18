@@ -54,13 +54,23 @@ Copy and paste this entire code into a single HTML file or use it in Claude Code
         }
 
         .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
             font-size: 28px;
             font-weight: bold;
             color: var(--primary-green);
         }
 
+        .logo img {
+            width: 54px;
+            height: 36px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+
         .logo span {
-            color: var(--orange);
+            color: var(--primary-green);
         }
 
         .nav-links {
@@ -507,7 +517,10 @@ Copy and paste this entire code into a single HTML file or use it in Claude Code
     <nav>
         <div class="container">
             <div class="nav-container">
-                <div class="logo">Korrect<span>NG</span></div>
+                <div class="logo">
+                    <img src="../web/public/images/korrectng-logo.png" alt="">
+                    <span>KorrectNG</span>
+                </div>
                 <ul class="nav-links">
                     <li><a href="#how-it-works">How It Works</a></li>
                     <li><a href="#trades">Trades</a></li>

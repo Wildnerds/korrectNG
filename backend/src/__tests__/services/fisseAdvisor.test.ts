@@ -124,6 +124,45 @@ describe('generateFisseResponse', () => {
     expect(systemPrompt).not.toContain('For repair requests');
   });
 
+  it('preserves Markdown structure in concise, safety-first follow-ups', async () => {
+    const message = 'Sorry to hear that. Let’s check immediate safety first.\n\nWe can narrow it down step by step.';
+    const clarifyingQuestion = [
+      'What happens when you try to start it?',
+      '',
+      '- It cranks but will not start',
+      '- It just clicks',
+      '- Nothing happens',
+    ].join('\n');
+    post.mockResolvedValueOnce({
+      data: {
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              ...firstPassResponse(false),
+              message,
+              clarifyingQuestion,
+            }),
+          },
+        }],
+      },
+    } as never);
+
+    const result = await generateFisseResponse({
+      problem: 'My car broke down',
+      symptoms: '',
+      userMessage: '',
+      category: 'Vehicle issue',
+      intent: 'repair',
+      diyPossible: false,
+      approvedSteps: [],
+      history: [],
+    });
+
+    expect(result?.message).toBe(message);
+    expect(result?.clarifyingQuestion).toBe(clarifyingQuestion);
+    expect(post.mock.calls[0][1].messages[0].content).toContain('Markdown list of concrete observable answer choices');
+  });
+
   it('escalates flagged research and attached photos to the specialist model', async () => {
     post
       .mockResolvedValueOnce({
