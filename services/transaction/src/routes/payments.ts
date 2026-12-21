@@ -4,7 +4,7 @@ import { EscrowPayment, JobContract, Booking } from '../models';
 import { Logger } from '@korrect/logger';
 import { EVENT_TYPES, EventBus } from '@korrect/event-bus';
 
-const router = Router();
+const router: Router = Router();
 
 // POST /api/v1/payments/initialize - Initialize payment for escrow
 router.post('/initialize', async (req: Request, res: Response) => {

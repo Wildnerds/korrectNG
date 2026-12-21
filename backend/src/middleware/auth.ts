@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '@korrect/auth-middleware';
 import { User, IUser } from '../models';
 import { ArtisanProfile } from '../models/ArtisanProfile';
 
@@ -31,7 +32,7 @@ export async function protect(req: AuthRequest, res: Response, next: NextFunctio
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret') as { id: string };
+    const decoded = jwt.verify(token, getJwtSecret()) as { id: string };
     const user = await User.findById(decoded.id);
     if (!user) {
       return res.status(401).json({ success: false, error: 'User not found' });

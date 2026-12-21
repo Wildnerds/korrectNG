@@ -9,12 +9,13 @@ import TopRatedSection from '@/components/TopRatedSection';
 import Link from 'next/link';
 
 interface Props {
-  searchParams: { trade?: string; location?: string; sort?: string; page?: string; q?: string };
+  searchParams: Promise<{ trade?: string; location?: string; sort?: string; page?: string; q?: string }>;
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const trade = searchParams.trade ? getTradeLabel(searchParams.trade) : '';
-  const location = searchParams.location || '';
+  const { trade: rawTrade, location: rawLocation } = await searchParams;
+  const trade = rawTrade ? getTradeLabel(rawTrade) : '';
+  const location = rawLocation || '';
   const title = trade
     ? `${trade}${location ? ` in ${location}` : ''} - KorrectNG`
     : 'Find Verified Skilled Professionals - KorrectNG';
@@ -25,7 +26,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function SearchPage({ searchParams }: Props) {
-  const { trade, location, sort, page, q } = searchParams;
+  const { trade, location, sort, page, q } = await searchParams;
   const currentPage = parseInt(page || '1');
 
   const params = new URLSearchParams();

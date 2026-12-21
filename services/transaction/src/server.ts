@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import express from 'express';
+import express, { Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -55,7 +55,7 @@ const platformClient = createServiceClient({ baseURL: config.platformServiceUrl,
 
 // ─── Express App ─────────────────────────────────────────────────────────────
 
-const app = express();
+const app: Express = express();
 
 app.use(helmet());
 app.use(cors({

@@ -12,6 +12,8 @@ import { initSentry, sentryErrorHandler } from './config/sentry';
 import { httpLogger, log } from './utils/logger';
 import { csrfProtection, getCsrfToken } from './middleware/csrf';
 import { sanitizeInput } from './middleware/sanitize';
+import { getAllowedOrigins, isAllowedOrigin } from './config/cors';
+import { getJwtSecret } from '@korrect/auth-middleware';
 
 import authRoutes from './routes/auth';
 import artisanRoutes from './routes/artisans';
@@ -58,26 +60,12 @@ initSentry(app);
 // Security
 app.use(helmet());
 
-// Parse allowed origins from CLIENT_URL (comma-separated) and add defaults
-const allowedOrigins = [
-  ...(process.env.CLIENT_URL?.split(',').map(url => url.trim()) || ['http://localhost:3000']),
-  'https://korrectng.ng',
-  'https://www.korrectng.ng',
-  'exp://localhost:8081',
-];
+const allowedOrigins = getAllowedOrigins(process.env.CLIENT_URL);
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (mobile apps, Postman, etc.)
-      if (!origin) return callback(null, true);
-
-      // Check exact match or Vercel preview URLs
-      const isAllowed =
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app'); // Allow all Vercel preview deployments
-
-      if (isAllowed) {
+      if (isAllowedOrigin(origin, allowedOrigins)) {
         callback(null, true);
       } else {
         callback(new Error(`CORS not allowed for origin: ${origin}`));
@@ -165,6 +153,7 @@ const HOST = '0.0.0.0';
 
 async function start() {
   try {
+    getJwtSecret();
     console.log(`Starting server on ${HOST}:${PORT}...`);
     await connectDB();
     console.log('Database connected, starting HTTP server...');

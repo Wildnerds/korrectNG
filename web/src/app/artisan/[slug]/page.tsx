@@ -19,12 +19,13 @@ import BookingButton from './BookingButton';
 import SimilarArtisans from './SimilarArtisans';
 
 interface Props {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
-    const res = await serverFetch<ArtisanProfile>(`/artisans/${params.slug}`);
+    const { slug } = await params;
+    const res = await serverFetch<ArtisanProfile>(`/artisans/${slug}`);
     const artisan = res.data;
     if (!artisan) return { title: 'Professional Not Found' };
 
@@ -43,11 +44,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ArtisanProfilePage({ params }: Props) {
+  const { slug } = await params;
   let artisan: ArtisanProfile | null = null;
   let reviews: Review[] = [];
 
   try {
-    const res = await serverFetch<ArtisanProfile>(`/artisans/${params.slug}`);
+    const res = await serverFetch<ArtisanProfile>(`/artisans/${slug}`);
     artisan = res.data || null;
   } catch {
     notFound();

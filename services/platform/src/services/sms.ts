@@ -1,4 +1,5 @@
 import { Logger } from '@korrect/logger';
+import { readJsonObject } from './httpResponse';
 
 export interface SmsConfig {
   apiKey: string;
@@ -30,7 +31,7 @@ export class SmsService {
 
       if (!this.config.apiKey) {
         this.logger.warn('SMS not sent - API key not configured', { phone: formattedPhone });
-        return { success: true, messageId: 'mock_' + Date.now() };
+        return { success: false, error: 'SMS service is not configured' };
       }
 
       const response = await fetch(`${this.baseUrl}/sms/send`, {
@@ -48,20 +49,25 @@ export class SmsService {
         }),
       });
 
-      const data = await response.json();
+      const data = await readJsonObject(response, 'SMS provider');
 
-      if (data.code === 'ok' || response.ok) {
+      if (response.ok && data.code === 'ok') {
         this.logger.info('SMS sent successfully', {
           phone: formattedPhone,
           messageId: data.message_id,
         });
-        return { success: true, messageId: data.message_id };
+        return {
+          success: true,
+          messageId: typeof data.message_id === 'string' ? data.message_id : undefined,
+        };
       } else {
+        const errorMessage =
+          typeof data.message === 'string' ? data.message : 'Failed to send SMS';
         this.logger.error('SMS send failed', {
           phone: formattedPhone,
-          error: data.message || 'Unknown error',
+          error: errorMessage,
         });
-        return { success: false, error: data.message || 'Failed to send SMS' };
+        return { success: false, error: errorMessage };
       }
     } catch (error) {
       this.logger.error('SMS service error', {
@@ -78,7 +84,7 @@ export class SmsService {
 
       if (!this.config.apiKey) {
         this.logger.warn('OTP not sent - API key not configured', { phone: formattedPhone });
-        return { success: true, pinId: 'mock_pin_' + Date.now() };
+        return { success: false, error: 'OTP service is not configured' };
       }
 
       const response = await fetch(`${this.baseUrl}/sms/otp/send`, {
@@ -101,20 +107,22 @@ export class SmsService {
         }),
       });
 
-      const data = await response.json();
+      const data = await readJsonObject(response, 'OTP provider');
 
-      if (data.pinId) {
+      if (response.ok && typeof data.pinId === 'string') {
         this.logger.info('OTP sent successfully', {
           phone: formattedPhone,
           pinId: data.pinId,
         });
         return { success: true, pinId: data.pinId };
       } else {
+        const errorMessage =
+          typeof data.message === 'string' ? data.message : 'Failed to send OTP';
         this.logger.error('OTP send failed', {
           phone: formattedPhone,
-          error: data.message || 'Unknown error',
+          error: errorMessage,
         });
-        return { success: false, error: data.message || 'Failed to send OTP' };
+        return { success: false, error: errorMessage };
       }
     } catch (error) {
       this.logger.error('OTP service error', {
@@ -128,8 +136,11 @@ export class SmsService {
   async verifyOtp(pinId: string, pin: string): Promise<{ success: boolean; verified: boolean; error?: string }> {
     try {
       if (!this.config.apiKey) {
-        // Mock verification for development
-        return { success: true, verified: pin === '123456' };
+        return {
+          success: false,
+          verified: false,
+          error: 'OTP verification service is not configured',
+        };
       }
 
       const response = await fetch(`${this.baseUrl}/sms/otp/verify`, {
@@ -144,7 +155,11 @@ export class SmsService {
         }),
       });
 
-      const data = await response.json();
+      const data = await readJsonObject(response, 'OTP provider');
+
+      if (!response.ok || typeof data.verified !== 'boolean') {
+        throw new Error('OTP provider returned an invalid verification response.');
+      }
 
       if (data.verified) {
         this.logger.info('OTP verified successfully', { pinId });

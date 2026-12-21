@@ -12,20 +12,20 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
   allowedAttributes: {},
   disallowedTagsMode: 'discard',
 };
+const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
 /**
  * Recursively sanitize string values in an object
  */
-function sanitizeObject(obj: any, path = ''): any {
+function sanitizeObject(obj: unknown, path = ''): unknown {
   if (obj === null || obj === undefined) {
     return obj;
   }
 
   if (typeof obj === 'string') {
-    // Sanitize HTML to prevent XSS
     const sanitized = sanitizeHtml(obj, sanitizeOptions);
     if (sanitized !== obj) {
-      log.debug('XSS sanitization applied', { path, original: obj.substring(0, 100) });
+      log.debug('XSS sanitization applied', { path });
     }
     return sanitized;
   }
@@ -35,8 +35,9 @@ function sanitizeObject(obj: any, path = ''): any {
   }
 
   if (typeof obj === 'object') {
-    const sanitized: Record<string, any> = {};
+    const sanitized: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(obj)) {
+      if (UNSAFE_OBJECT_KEYS.has(key)) continue;
       sanitized[key] = sanitizeObject(value, path ? `${path}.${key}` : key);
     }
     return sanitized;
@@ -54,10 +55,10 @@ export function xssSanitize(req: Request, _res: Response, next: NextFunction): v
     req.body = sanitizeObject(req.body, 'body');
   }
   if (req.query) {
-    req.query = sanitizeObject(req.query, 'query');
+    req.query = sanitizeObject(req.query, 'query') as Request['query'];
   }
   if (req.params) {
-    req.params = sanitizeObject(req.params, 'params');
+    req.params = sanitizeObject(req.params, 'params') as Request['params'];
   }
   next();
 }
@@ -84,7 +85,7 @@ export const noSqlSanitize = mongoSanitize({
  */
 export function sanitizeInput(req: Request, res: Response, next: NextFunction): void {
   // First apply NoSQL sanitization
-  noSqlSanitize(req, res, (err?: any) => {
+  noSqlSanitize(req, res, (err?: unknown) => {
     if (err) {
       return next(err);
     }

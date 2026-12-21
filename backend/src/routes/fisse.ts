@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AuthRequest, optionalProtect, protect } from '../middleware/auth';
 import { ArtisanProfile, MerchantProfile } from '../models';
 import FisseConversation from '../models/FisseConversation';
-import { generateFisseResponse } from '../services/fisseAdvisor';
+import { generateFisseResponse, getMaterialsFallbackResponse } from '../services/fisseAdvisor';
 
 const router = Router();
 const fisseLimiter = rateLimit({
@@ -713,6 +713,12 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       requestIntent !== 'question'
         ? getInitialFollowUp(problem, responseRule)
         : null;
+    if (materialsRequest && !findProfessionals && !emergency) {
+      const fallback = getMaterialsFallbackResponse({ symptoms, userMessage });
+      message = fallback.message;
+      solutions = fallback.solutions;
+      clarifyingQuestion = fallback.clarifyingQuestion;
+    }
     if (!findProfessionals && !emergency) {
       const personalized = await generateFisseResponse({
         problem,

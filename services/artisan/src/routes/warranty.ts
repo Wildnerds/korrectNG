@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { WarrantyClaim, ArtisanProfile } from '../models';
 import { Logger } from '@korrect/logger';
 
-const router = Router();
+const router: Router = Router();
 
 /**
  * GET /api/v1/warranty

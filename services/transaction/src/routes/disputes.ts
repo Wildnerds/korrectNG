@@ -4,7 +4,7 @@ import { Logger } from '@korrect/logger';
 import { EVENT_TYPES, EventBus } from '@korrect/event-bus';
 import { DISPUTE_DEADLINES } from '@korrectng/shared';
 
-const router = Router();
+const router: Router = Router();
 
 // GET /api/v1/disputes - List user's disputes
 router.get('/', async (req: Request, res: Response) => {

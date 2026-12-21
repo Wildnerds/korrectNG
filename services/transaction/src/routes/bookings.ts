@@ -3,7 +3,7 @@ import { Booking } from '../models';
 import { Logger } from '@korrect/logger';
 import { EVENT_TYPES, EventBus } from '@korrect/event-bus';
 
-const router = Router();
+const router: Router = Router();
 
 // GET /api/v1/bookings - List user's bookings
 router.get('/', async (req: Request, res: Response) => {

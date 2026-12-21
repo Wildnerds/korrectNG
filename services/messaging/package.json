@@ -21,7 +21,8 @@
     "dotenv": "^16.3.1",
     "express": "^4.18.2",
     "helmet": "^7.1.0",
-    "mongoose": "^8.0.3"
+    "ioredis": "5.3.2",
+    "mongoose": "^8.24.3"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.6",

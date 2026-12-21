@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { Notification, SearchLog, PriceCatalog, Supplier } from '../models';
 import { Logger } from '@korrect/logger';
 
-const router = Router();
+const router: Router = Router();
 
 // Middleware to check admin role (basic implementation)
 const adminOnly = (req: Request, res: Response, next: Function) => {

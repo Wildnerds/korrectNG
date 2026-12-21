@@ -1,9 +1,10 @@
 import { Logger } from '@korrect/logger';
+import { isRecord, readJsonObject } from './httpResponse';
 
 export interface PushNotification {
   title: string;
   body: string;
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
   sound?: string;
   badge?: number;
   channelId?: string;
@@ -65,24 +66,34 @@ export class PushService {
             body: JSON.stringify(chunk),
           });
 
-          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(`Expo returned HTTP ${response.status}.`);
+          }
+          const data = await readJsonObject(response, 'Expo');
 
-          if (data.data) {
-            for (let i = 0; i < data.data.length; i++) {
-              const ticket = data.data[i];
-              if (ticket.status === 'ok') {
-                ticketIds.push(ticket.id);
-              } else {
-                errors.push({
-                  token: chunk[i].to,
-                  error: ticket.message || 'Unknown error',
-                });
-              }
+          if (!Array.isArray(data.data)) {
+            throw new Error('Expo returned an invalid push ticket list.');
+          }
+          for (let i = 0; i < chunk.length; i++) {
+            const ticket: unknown = data.data[i];
+            if (isRecord(ticket) && ticket.status === 'ok' && typeof ticket.id === 'string') {
+              ticketIds.push(ticket.id);
+            } else {
+              errors.push({
+                token: chunk[i].to,
+                error:
+                  isRecord(ticket) && typeof ticket.message === 'string'
+                    ? ticket.message
+                    : 'Expo returned an invalid or failed push ticket.',
+              });
             }
           }
         } catch (chunkError) {
+          const message =
+            chunkError instanceof Error ? chunkError.message : 'Push provider request failed.';
+          errors.push(...chunk.map(({ to }) => ({ token: to, error: message })));
           this.logger.error('Failed to send push notification chunk', {
-            error: chunkError instanceof Error ? chunkError.message : chunkError,
+            error: message,
           });
         }
       }
@@ -127,7 +138,7 @@ export class PushService {
     }
   }
 
-  async checkReceipts(ticketIds: string[]): Promise<{ success: boolean; receipts: Record<string, any> }> {
+  async checkReceipts(ticketIds: string[]): Promise<{ success: boolean; receipts: Record<string, unknown> }> {
     try {
       if (ticketIds.length === 0) {
         return { success: true, receipts: {} };
@@ -142,11 +153,17 @@ export class PushService {
         body: JSON.stringify({ ids: ticketIds }),
       });
 
-      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(`Expo returned HTTP ${response.status}.`);
+      }
+      const data = await readJsonObject(response, 'Expo');
+      if (!isRecord(data.data)) {
+        throw new Error('Expo returned an invalid push receipt list.');
+      }
 
       return {
         success: true,
-        receipts: data.data || {},
+        receipts: data.data,
       };
     } catch (error) {
       this.logger.error('Failed to check push receipts', {

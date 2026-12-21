@@ -1,18 +1,18 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import express, { Request, Response, NextFunction } from 'express';
+import express, { Express, NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
-import RedisStore from 'rate-limit-redis';
+import rateLimit, { Options as RateLimitOptions } from 'express-rate-limit';
+import RedisStore, { RedisReply } from 'rate-limit-redis';
 import hpp from 'hpp';
 import * as Sentry from '@sentry/node';
 import swaggerUi from 'swagger-ui-express';
 import swaggerJsdoc from 'swagger-jsdoc';
-import { createGatewayAuthMiddleware, AuthRequest } from '@korrect/auth-middleware';
+import { createGatewayAuthMiddleware, AuthRequest, getJwtSecret } from '@korrect/auth-middleware';
 import { Logger, createHttpLoggerMiddleware, correlationIdMiddleware } from '@korrect/logger';
 import { createHealthRouter, createRedisHealthCheck, createMemoryCheck } from '@korrect/health';
 import Redis from 'ioredis';
@@ -24,7 +24,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 const config = {
   port: parseInt(process.env.PORT || '5000', 10),
-  jwtSecret: process.env.JWT_SECRET || 'secret',
+  jwtSecret: getJwtSecret(),
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
   sentryDsn: process.env.SENTRY_DSN || '',
   services: {
@@ -103,7 +103,7 @@ const swaggerSpec = swaggerJsdoc(swaggerOptions);
 
 // ─── Express App ─────────────────────────────────────────────────────────────
 
-const app = express();
+const app: Express = express();
 
 // Trust proxy (required for rate limiting behind reverse proxy)
 app.set('trust proxy', 1);
@@ -185,13 +185,13 @@ app.use(cookieParser());
 
 // Rate limiting with Redis store for distributed rate limiting
 const createRateLimiter = (windowMs: number, max: number, message: string) => {
-  const options: rateLimit.Options = {
+  const options: Partial<RateLimitOptions> = {
     windowMs,
     max,
     message: { success: false, error: message },
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => {
+    skip: (req: Request) => {
       // Skip rate limiting for health checks
       return req.path === '/health' || req.path === '/health/ready' || req.path === '/health/live';
     },
@@ -200,7 +200,29 @@ const createRateLimiter = (windowMs: number, max: number, message: string) => {
   // Use Redis store in production for distributed rate limiting
   if (isProduction && redis.status === 'ready') {
     options.store = new RedisStore({
-      sendCommand: (...args: string[]) => redis.call(...args) as any,
+      sendCommand: async (...args: string[]): Promise<RedisReply> => {
+        const [command, ...commandArgs] = args;
+        if (!command) {
+          throw new Error('Rate limiter attempted to send an empty Redis command.');
+        }
+
+        const reply: unknown = await redis.call(command, ...commandArgs);
+        if (
+          typeof reply === 'boolean' ||
+          typeof reply === 'number' ||
+          typeof reply === 'string' ||
+          (Array.isArray(reply) &&
+            reply.every(
+              (item) =>
+                typeof item === 'boolean' ||
+                typeof item === 'number' ||
+                typeof item === 'string'
+            ))
+        ) {
+          return reply;
+        }
+        throw new Error('Redis returned an unsupported rate limiter response.');
+      },
     });
   }
 

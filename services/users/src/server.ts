@@ -1,12 +1,12 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import express from 'express';
+import express, { Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
-import { createAuthMiddleware } from '@korrect/auth-middleware';
+import { createAuthMiddleware, getJwtExpiry, getJwtSecret, signToken } from '@korrect/auth-middleware';
 import { Logger, createHttpLoggerMiddleware, correlationIdMiddleware } from '@korrect/logger';
 import { createHealthRouter, createMongoHealthCheck, createRedisHealthCheck, createMemoryCheck } from '@korrect/health';
 import { createEventBus, EVENT_TYPES } from '@korrect/event-bus';
@@ -22,8 +22,8 @@ import pushTokenRoutes from './routes/pushTokens';
 const config = {
   port: parseInt(process.env.PORT || '3001', 10),
   mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/korrect_users',
-  jwtSecret: process.env.JWT_SECRET || 'secret',
-  jwtExpire: process.env.JWT_EXPIRE || '30d',
+  jwtSecret: getJwtSecret(),
+  jwtExpire: getJwtExpiry(),
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:3000',
 };
@@ -49,7 +49,7 @@ const eventBus = createEventBus({
 
 // ─── Express App ─────────────────────────────────────────────────────────────
 
-const app = express();
+const app: Express = express();
 
 // Security middleware
 app.use(helmet());
@@ -90,10 +90,7 @@ const authMiddleware = createAuthMiddleware({
   },
   enableTokenRefresh: true,
   tokenRefreshCallback: (user) => {
-    const userDoc = { _id: user.id, getSignedJwtToken: () => '' };
-    // Generate new token
-    const jwt = require('jsonwebtoken');
-    return jwt.sign({ id: user.id }, config.jwtSecret, { expiresIn: config.jwtExpire });
+    return signToken({ id: user.id }, config.jwtSecret, config.jwtExpire);
   },
 });
 

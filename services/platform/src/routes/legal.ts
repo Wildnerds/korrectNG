@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { TermsAcceptance } from '../models';
 import { Logger } from '@korrect/logger';
 
-const router = Router();
+const router: Router = Router();
 
 // Current terms versions
 const TERMS_VERSIONS = {

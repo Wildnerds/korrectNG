@@ -3,7 +3,7 @@ import { Review, ArtisanProfile } from '../models';
 import { Logger } from '@korrect/logger';
 import { EVENT_TYPES, EventBus } from '@korrect/event-bus';
 
-const router = Router();
+const router: Router = Router();
 
 /**
  * GET /api/v1/reviews/artisan/:artisanId

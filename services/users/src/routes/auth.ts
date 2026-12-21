@@ -8,7 +8,7 @@ import { sendEmail, emailTemplates } from '../services/email';
 import { EVENT_TYPES, EventBus } from '@korrect/event-bus';
 import { Logger } from '@korrect/logger';
 
-const router = Router();
+const router: Router = Router();
 
 // Rate limiters
 const authLimiter = rateLimit({

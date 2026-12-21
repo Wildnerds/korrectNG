@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '@korrect/auth-middleware';
 import crypto from 'crypto';
 
 export interface IUserSettings {
@@ -135,7 +136,7 @@ userSchema.methods.matchPassword = async function (password: string): Promise<bo
 userSchema.methods.getSignedJwtToken = function (): string {
   return jwt.sign(
     { id: this._id },
-    process.env.JWT_SECRET || 'secret',
+    getJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRE || '30d' } as jwt.SignOptions
   );
 };

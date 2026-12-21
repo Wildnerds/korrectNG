@@ -1,15 +1,19 @@
-import { Router, Response } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import { PushToken } from '../models';
 import { AuthRequest } from '@korrect/auth-middleware';
 import { Logger } from '@korrect/logger';
 
-const router = Router();
+const router: Router = Router();
 
 // Helper: Get auth middleware from app
-function withAuth(handler: (req: AuthRequest, res: Response) => Promise<void>) {
-  return (req: AuthRequest, res: Response, next: any) => {
+function withAuth(handler: (req: AuthRequest, res: Response) => Promise<unknown>) {
+  return (req: AuthRequest, res: Response, next: NextFunction): void => {
     const { protect } = req.app.locals.authMiddleware;
-    protect(req, res, () => handler(req, res).catch(next));
+    void Promise.resolve(
+      protect(req, res, () => {
+        void handler(req, res).catch(next);
+      })
+    ).catch(next);
   };
 }
 

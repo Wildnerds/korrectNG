@@ -25,6 +25,56 @@ export interface FisseAdvisorResult {
   sources: FisseSource[];
 }
 
+export function getMaterialsFallbackResponse(
+  input: Pick<FisseAdvisorInput, 'symptoms' | 'userMessage'>
+): FisseAdvisorResult {
+  const details = [input.symptoms, input.userMessage].filter(Boolean).join(' ');
+  const areaMatch = details.match(
+    /\b\d[\d,]*(?:\.\d+)?\s*(?:m(?:²|2)|sqm\b|square\s+(?:metres?|meters?))/i
+  );
+  const area = areaMatch?.[0].replace(/\s+/g, ' ').trim();
+
+  if (area) {
+    return {
+      message: `Thanks—${area} is a useful starting area. I can estimate quantities once I know what the area is for and which material you plan to use.`,
+      solutions: [
+        `Area noted: ${area}.`,
+        'The quantity depends on whether this is floor area, roof area, wall surface, or another type of work.',
+        'Share the project type and material or product specification before estimating quantities.',
+      ],
+      clarifyingQuestion:
+        'What is that area for—floor tiling, painting, roofing, masonry, or something else—and what material or finish are you considering?',
+      sources: [],
+    };
+  }
+
+  if (details) {
+    return {
+      message: 'Thanks, that helps. I can narrow down the materials estimate once I know the exact work and material.',
+      solutions: [
+        'Identify the surface or structure you plan to work on.',
+        'Note its measurements and the material or finish you prefer.',
+        'Check product specifications and delivery terms before buying.',
+      ],
+      clarifyingQuestion:
+        'What are you building or repairing, and what measurements or material preferences can you share?',
+      sources: [],
+    };
+  }
+
+  return {
+    message: 'I can help estimate what to buy once I understand the project and materials.',
+    solutions: [
+      'Measure the area you plan to build or repair.',
+      'Compare material specifications, delivery costs, and return terms before purchasing.',
+      'For structural, electrical, or other specialist work, ask a qualified professional to assess the job.',
+    ],
+    clarifyingQuestion:
+      'What are you building or repairing, and what area or measurements do you have?',
+    sources: [],
+  };
+}
+
 interface FisseTriage {
   trade: string;
   severity: string;

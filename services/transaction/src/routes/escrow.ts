@@ -3,7 +3,7 @@ import { EscrowPayment, JobContract, Booking } from '../models';
 import { Logger } from '@korrect/logger';
 import { EVENT_TYPES, EventBus } from '@korrect/event-bus';
 
-const router = Router();
+const router: Router = Router();
 
 // GET /api/v1/escrow/:id
 router.get('/:id', async (req: Request, res: Response) => {

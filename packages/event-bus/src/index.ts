@@ -36,6 +36,56 @@ export interface Subscription {
   unsubscribe: () => void;
 }
 
+type RedisStreamMessage = [string, string[]];
+type RedisStreamReadResult = [string, RedisStreamMessage[]];
+
+function parseStreamReadResults(value: unknown): RedisStreamReadResult[] {
+  if (value === null) return [];
+  if (!Array.isArray(value)) {
+    throw new Error('Redis returned an invalid stream read response.');
+  }
+
+  return value.map((stream): RedisStreamReadResult => {
+    if (
+      !Array.isArray(stream) ||
+      typeof stream[0] !== 'string' ||
+      !Array.isArray(stream[1])
+    ) {
+      throw new Error('Redis returned an invalid stream entry.');
+    }
+
+    const messages = stream[1].map((message): RedisStreamMessage => {
+      if (
+        !Array.isArray(message) ||
+        typeof message[0] !== 'string' ||
+        !Array.isArray(message[1]) ||
+        !message[1].every((field): field is string => typeof field === 'string')
+      ) {
+        throw new Error('Redis returned an invalid stream message.');
+      }
+
+      return [message[0], message[1]];
+    });
+
+    return [stream[0], messages];
+  });
+}
+
+function parseRedisInfoPairs(value: unknown): Record<string, unknown> {
+  if (!Array.isArray(value) || value.length % 2 !== 0) {
+    throw new Error('Redis returned invalid stream information.');
+  }
+
+  const result: Record<string, unknown> = {};
+  for (let index = 0; index < value.length; index += 2) {
+    if (typeof value[index] !== 'string') {
+      throw new Error('Redis returned an invalid stream information key.');
+    }
+    result[value[index]] = value[index + 1];
+  }
+  return result;
+}
+
 // ─── Event Types ─────────────────────────────────────────────────────────────
 
 // Define all known event types for type safety
@@ -49,6 +99,7 @@ export const EVENT_TYPES = {
   // Booking events
   BOOKING_CREATED: 'booking.created',
   BOOKING_CONFIRMED: 'booking.confirmed',
+  CONTRACT_SIGNED: 'contract.signed',
   BOOKING_CANCELLED: 'booking.cancelled',
   BOOKING_COMPLETED: 'booking.completed',
 
@@ -271,7 +322,7 @@ export class EventBus {
 
       try {
         // Read from multiple streams
-        const results = await this.subscriber.xreadgroup(
+        const response: unknown = await this.subscriber.xreadgroup(
           'GROUP',
           this.config.consumerGroup,
           consumerId,
@@ -284,8 +335,7 @@ export class EventBus {
           ...streams.map(() => '>')
         );
 
-        if (!results) continue;
-
+        const results = parseStreamReadResults(response);
         for (const [streamKey, messages] of results) {
           for (const [messageId, fields] of messages) {
             await this.processMessage(streamKey, messageId, fields);
@@ -351,12 +401,11 @@ export class EventBus {
    */
   async getPendingCount(eventType: string): Promise<number> {
     const streamKey = this.getStreamKey(eventType);
-    try {
-      const info = await this.subscriber.xpending(streamKey, this.config.consumerGroup);
-      return (info as unknown[])[0] as number;
-    } catch {
-      return 0;
+    const info: unknown = await this.subscriber.xpending(streamKey, this.config.consumerGroup);
+    if (!Array.isArray(info) || typeof info[0] !== 'number') {
+      throw new Error('Redis returned an invalid pending message count.');
     }
+    return info[0];
   }
 
   /**
@@ -364,16 +413,8 @@ export class EventBus {
    */
   async getStreamInfo(eventType: string): Promise<Record<string, unknown> | null> {
     const streamKey = this.getStreamKey(eventType);
-    try {
-      const info = await this.subscriber.xinfo('STREAM', streamKey);
-      const result: Record<string, unknown> = {};
-      for (let i = 0; i < info.length; i += 2) {
-        result[info[i] as string] = info[i + 1];
-      }
-      return result;
-    } catch {
-      return null;
-    }
+    const info: unknown = await this.subscriber.xinfo('STREAM', streamKey);
+    return parseRedisInfoPairs(info);
   }
 
   /**

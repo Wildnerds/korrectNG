@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { PriceCatalog, SearchLog } from '../models';
 import { Logger } from '@korrect/logger';
 
-const router = Router();
+const router: Router = Router();
 
 // GET /api/v1/prices - Get price catalog
 router.get('/', async (req: Request, res: Response) => {
@@ -50,7 +50,7 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 // GET /api/v1/prices/categories - Get unique categories
-router.get('/categories', async (_req: Request, res: Response) => {
+router.get('/categories', async (req: Request, res: Response) => {
   try {
     const categories = await PriceCatalog.aggregate([
       { $match: { isActive: true } },

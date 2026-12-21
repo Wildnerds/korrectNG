@@ -37,6 +37,32 @@ export interface AuthMiddlewareConfig {
   };
 }
 
+export function getJwtSecret(secret = process.env.JWT_SECRET): string {
+  const configuredSecret = secret?.trim();
+  if (!configuredSecret) {
+    throw new Error('JWT_SECRET must be configured.');
+  }
+  if (process.env.NODE_ENV === 'production' && Buffer.byteLength(configuredSecret, 'utf8') < 32) {
+    throw new Error('JWT_SECRET must be at least 32 bytes in production.');
+  }
+  return configuredSecret;
+}
+
+export function getJwtExpiry(expiry = process.env.JWT_EXPIRE): jwt.SignOptions['expiresIn'] {
+  const configuredExpiry = expiry?.trim().toLowerCase();
+  if (!configuredExpiry) return '30d';
+  if (/^\d+$/.test(configuredExpiry)) {
+    const seconds = Number(configuredExpiry);
+    if (Number.isSafeInteger(seconds) && seconds > 0) return seconds;
+    throw new Error('JWT_EXPIRE must be a positive number or a duration such as 30d.');
+  }
+  const duration = /^(\d+(?:\.\d+)?)(?:ms|s|m|h|d|w|y)$/.exec(configuredExpiry);
+  if (!duration || Number(duration[1]) <= 0) {
+    throw new Error('JWT_EXPIRE must be a positive number or a duration such as 30d.');
+  }
+  return configuredExpiry as jwt.SignOptions['expiresIn'];
+}
+
 // ─── Default Configuration ───────────────────────────────────────────────────
 
 const defaultConfig: Partial<AuthMiddlewareConfig> = {
@@ -85,7 +111,7 @@ export function verifyToken(token: string, secret: string): JwtPayload | null {
 export function signToken(
   payload: { id: string },
   secret: string,
-  expiresIn: string = '30d'
+  expiresIn: jwt.SignOptions['expiresIn'] = getJwtExpiry()
 ): string {
   return jwt.sign(payload, secret, { expiresIn });
 }
@@ -93,6 +119,7 @@ export function signToken(
 // ─── Create Auth Middleware ──────────────────────────────────────────────────
 
 export function createAuthMiddleware(config: AuthMiddlewareConfig) {
+  getJwtSecret(config.jwtSecret);
   const mergedConfig = { ...defaultConfig, ...config };
   const {
     jwtSecret,
@@ -101,8 +128,8 @@ export function createAuthMiddleware(config: AuthMiddlewareConfig) {
     onUserLookup,
     enableTokenRefresh,
     tokenRefreshCallback,
-    cookieOptions,
   } = mergedConfig;
+  const cookieOptions = { ...defaultConfig.cookieOptions, ...config.cookieOptions };
 
   /**
    * Protect middleware - requires authentication
@@ -237,6 +264,7 @@ export function createAuthMiddleware(config: AuthMiddlewareConfig) {
  * Only validates token, doesn't lookup user from database
  */
 export function createGatewayAuthMiddleware(jwtSecret: string) {
+  getJwtSecret(jwtSecret);
   return {
     /**
      * Validates JWT and attaches user ID to request

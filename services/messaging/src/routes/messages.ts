@@ -4,7 +4,7 @@ import { Logger } from '@korrect/logger';
 import { EVENT_TYPES, EventBus } from '@korrect/event-bus';
 import { Types } from 'mongoose';
 
-const router = Router();
+const router: Router = Router();
 
 // GET /api/v1/messages/conversations - List user's conversations
 router.get('/conversations', async (req: Request, res: Response) => {

@@ -1,9 +1,9 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
-import { createClient } from 'redis';
-import { createLogger, correlationIdMiddleware, createHttpLoggerMiddleware } from '@korrect/logger';
-import { createHealthRouter } from '@korrect/health';
+import Redis from 'ioredis';
+import { Logger, correlationIdMiddleware, createHttpLoggerMiddleware } from '@korrect/logger';
+import { createHealthRouter, createMongoHealthCheck, createRedisHealthCheck } from '@korrect/health';
 import { EventBus } from '@korrect/event-bus';
 import { createServiceAuthMiddleware } from '@korrect/auth-middleware';
 import { ServiceClient } from '@korrect/service-client';
@@ -15,7 +15,7 @@ const PORT = process.env.PORT || 3004;
 const SERVICE_NAME = 'messaging-service';
 
 // Create logger
-const logger = createLogger(SERVICE_NAME);
+const logger = new Logger({ serviceName: SERVICE_NAME });
 
 // Trust proxy for accurate IP logging
 app.set('trust proxy', 1);
@@ -45,14 +45,13 @@ async function startServer() {
     logger.info('Connected to MongoDB', { database: 'korrect_messaging' });
 
     // Connect to Redis
-    const redisClient = createClient({
-      url: process.env.REDIS_URL || 'redis://localhost:6379',
-    });
-    await redisClient.connect();
+    const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+    const redisClient = new Redis(redisUrl);
+    await redisClient.ping();
     logger.info('Connected to Redis');
 
     // Initialize Event Bus
-    const eventBus = new EventBus(redisClient as any, SERVICE_NAME, logger);
+    const eventBus = new EventBus({ redisUrl, serviceName: SERVICE_NAME });
     app.locals.eventBus = eventBus;
 
     // Setup event handlers
@@ -64,25 +63,12 @@ async function startServer() {
       createHealthRouter({
         serviceName: SERVICE_NAME,
         version: process.env.npm_package_version || '1.0.0',
-        checks: {
-          mongodb: async () => {
-            const state = mongoose.connection.readyState;
-            return state === 1 ? 'healthy' : 'unhealthy';
-          },
-          redis: async () => {
-            try {
-              await redisClient.ping();
-              return 'healthy';
-            } catch {
-              return 'unhealthy';
-            }
-          },
-        },
+        checks: [createMongoHealthCheck(mongoose), createRedisHealthCheck(redisClient)],
       })
     );
 
     // Service auth middleware (validates x-user-id from gateway)
-    const serviceAuth = createServiceAuthMiddleware();
+    const { trustGateway: serviceAuth } = createServiceAuthMiddleware();
 
     // API Routes
     app.use('/api/v1/messages', serviceAuth, messagesRouter);

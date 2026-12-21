@@ -3,7 +3,7 @@ import { JobContract, Booking } from '../models';
 import { Logger } from '@korrect/logger';
 import { PLATFORM_FEE_PERCENTAGE } from '@korrectng/shared';
 
-const router = Router();
+const router: Router = Router();
 
 // GET /api/v1/contracts - List user's contracts
 router.get('/', async (req: Request, res: Response) => {

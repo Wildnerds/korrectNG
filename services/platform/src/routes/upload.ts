@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { Logger } from '@korrect/logger';
 import { v2 as cloudinary } from 'cloudinary';
 
-const router = Router();
+const router: Router = Router();
 
 // Initialize Cloudinary (will be configured from app.locals)
 const getCloudinary = (req: Request) => {
