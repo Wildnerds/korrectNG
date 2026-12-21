@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-white rounded-lg shadow-sm p-8 md:p-12">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Privacy Policy</h1>
-          <p className="text-gray-500 mb-8">Last updated: December 17, 2026</p>
+          <p className="text-gray-500 mb-8">Last updated: December 21, 2026</p>
 
           <div className="prose prose-green max-w-none">
             <p>
@@ -100,7 +100,16 @@ export default function PrivacyPolicyPage() {
               privacy terms.
             </p>
 
-            <h3>4.3 Legal Requirements</h3>
+            <h3>4.3 Fisse conversations and optional improvement</h3>
+            <ul>
+              <li>Signed-in users can save and reopen Fisse conversations. Guest conversations are not saved to KorrectNG&apos;s conversation history.</li>
+              <li>Consent to contribute a saved conversation to Fisse improvement is off unless you turn it on for that conversation.</li>
+              <li>If you opt in, common contact details and address patterns are removed where detected. Authorized reviewers can see excerpts while reviewing them, and automated redaction may not identify every personal detail.</li>
+              <li>Excerpts do not affect Fisse responses unless a reviewer approves written guidance. Once approved, the excerpt is removed and only the reviewed guidance is used.</li>
+              <li>Rejecting an excerpt removes it. You can withdraw consent at any time; withdrawing consent or deleting the conversation also removes its associated insight and guidance.</li>
+            </ul>
+
+            <h3>4.4 Legal Requirements</h3>
             <p>We may disclose information when required by law or to:</p>
             <ul>
               <li>Comply with legal processes</li>
@@ -109,7 +118,7 @@ export default function PrivacyPolicyPage() {
               <li>Protect user safety</li>
             </ul>
 
-            <h3>4.4 Business Transfers</h3>
+            <h3>4.5 Business Transfers</h3>
             <p>
               In the event of a merger, acquisition, or sale of assets, user information may be transferred
               as part of that transaction.
@@ -126,6 +135,11 @@ export default function PrivacyPolicyPage() {
             <p>
               After account deletion, we may retain certain information in anonymized form for analytics
               and to comply with legal obligations.
+            </p>
+            <p>
+              Saved Fisse conversations remain in your account until you delete them. If you opt in to
+              Fisse improvement, your contribution is retained only for review and, if approved, as reviewed
+              guidance; withdrawing consent or deleting the conversation removes the associated contribution.
             </p>
 
             <h2>6. Your Rights Under NDPR</h2>

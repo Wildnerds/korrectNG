@@ -3,6 +3,8 @@ import { auth, AuthRequest } from '../middleware/auth';
 import { User } from '../models/User';
 import { ArtisanProfile } from '../models/ArtisanProfile';
 import Booking from '../models/Booking';
+import FisseConversation from '../models/FisseConversation';
+import FisseLearningInsight from '../models/FisseLearningInsight';
 import { sendOTP, verifyOTP } from '../services/sms';
 import { sendEmail } from '../utils/email';
 import { log } from '../utils/logger';
@@ -508,6 +510,17 @@ router.delete('/', auth, async (req: AuthRequest, res: Response) => {
     if (user.role === 'artisan') {
       await ArtisanProfile.findOneAndDelete({ user: user._id });
     }
+
+    const fisseConversations = await FisseConversation.find({ user: user._id })
+      .select('learningInsightId')
+      .lean();
+    const learningInsightIds = fisseConversations
+      .map((conversation) => conversation.learningInsightId)
+      .filter((insightId): insightId is NonNullable<typeof insightId> => Boolean(insightId));
+    if (learningInsightIds.length > 0) {
+      await FisseLearningInsight.deleteMany({ _id: { $in: learningInsightIds } });
+    }
+    await FisseConversation.deleteMany({ user: user._id });
 
     // Delete user - bookings and reviews are kept for platform integrity
     // but user references are anonymized

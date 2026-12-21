@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import fisseRoutes from '../../routes/fisse';
 import { csrfProtection } from '../../middleware/csrf';
-import { ArtisanProfile, FisseConversation, User } from '../../models';
+import { ArtisanProfile, FisseConversation, FisseLearningInsight, User } from '../../models';
 
 const app = express();
 app.use(express.json());
@@ -571,5 +571,78 @@ describe('Fisse DIY assistance', () => {
       .set('Authorization', `Bearer ${otherToken}`);
 
     expect(unauthorizedRead.status).toBe(404);
+  });
+
+  it('only queues an opted-in conversation and removes its contribution when consent is withdrawn', async () => {
+    const id = Date.now();
+    const owner = await User.create({
+      firstName: 'Fisse',
+      lastName: 'Consent',
+      email: `fisse-consent-${id}@test.local`,
+      phone: `082${String(id).slice(-8)}`,
+      password: 'TestPass123!',
+      role: 'customer',
+      isEmailVerified: true,
+    });
+    const token = jwt.sign({ id: owner._id.toString() }, process.env.JWT_SECRET || 'test-secret-key');
+    const conversation = await FisseConversation.create({
+      user: owner._id,
+      title: 'Air conditioning help',
+      problem: 'My air conditioner is not cooling',
+      category: 'Air conditioning issue',
+      lastResult: { intent: 'repair' },
+      messages: [
+        {
+          role: 'user',
+          content: 'My name is Ada Smith. Email ada@example.com, phone 08012345678, address 12 Example Street.',
+        },
+        { role: 'assistant', content: 'What happens when you switch it on?' },
+      ],
+    });
+
+    expect(await FisseLearningInsight.countDocuments()).toBe(0);
+
+    const consent = await request(app)
+      .put(`/api/v1/fisse/conversations/${conversation._id}/learning-consent`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ consent: true });
+
+    expect(consent.status).toBe(201);
+    expect(consent.body.data).toEqual({ consent: true, status: 'pending' });
+    const optedInConversation = await FisseConversation.findById(conversation._id);
+    expect(optedInConversation?.learningConsent).toBe(true);
+
+    const insight = await FisseLearningInsight.findById(optedInConversation?.learningInsightId).lean();
+    expect(insight?.messages[0].content).not.toContain('Ada Smith');
+    expect(insight?.messages[0].content).not.toContain('ada@example.com');
+    expect(insight?.messages[0].content).not.toContain('08012345678');
+    expect(insight?.messages[0].content).not.toContain('12 Example Street');
+    expect(insight).not.toHaveProperty('user');
+
+    const withdrawal = await request(app)
+      .put(`/api/v1/fisse/conversations/${conversation._id}/learning-consent`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ consent: false });
+
+    expect(withdrawal.status).toBe(200);
+    expect(withdrawal.body.data.consent).toBe(false);
+    expect(await FisseLearningInsight.countDocuments()).toBe(0);
+    const withdrawnConversation = await FisseConversation.findById(conversation._id).lean();
+    expect(withdrawnConversation?.learningConsent).toBe(false);
+    expect(withdrawnConversation?.learningInsightId).toBeUndefined();
+
+    const renewedConsent = await request(app)
+      .put(`/api/v1/fisse/conversations/${conversation._id}/learning-consent`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ consent: true });
+
+    expect(renewedConsent.status).toBe(201);
+    const conversationDeletion = await request(app)
+      .delete(`/api/v1/fisse/conversations/${conversation._id}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(conversationDeletion.status).toBe(200);
+    expect(await FisseLearningInsight.countDocuments()).toBe(0);
+    expect(await FisseConversation.findById(conversation._id)).toBeNull();
   });
 });

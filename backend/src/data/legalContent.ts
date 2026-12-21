@@ -232,12 +232,12 @@ For questions about these Terms, contact us at:
 };
 
 export const PRIVACY_POLICY: TermsVersion = {
-  version: '1.0.0',
-  effectiveDate: new Date('2024-01-15'),
+  version: '1.1.0',
+  effectiveDate: new Date('2026-12-21'),
   content: `
 # KorrectNG Privacy Policy
 
-**Version 1.0.0** | **Effective Date: January 15, 2024**
+**Version 1.1.0** | **Effective Date: December 21, 2026**
 
 KorrectNG is a product of **Hives & Hornets Ltd.**, a company registered in the Federal Republic of Nigeria. This Privacy Policy explains how we collect, use, and protect your information.
 
@@ -268,14 +268,28 @@ KorrectNG is a product of **Hives & Hornets Ltd.**, a company registered in the 
 We may share your information with:
 - Payment processors (Paystack)
 - Cloud service providers
+- Venice AI to generate Fisse responses when you use Fisse
 - Law enforcement when required
 - Other users (as necessary for service delivery)
 
-## 4. Data Security
+## 4. Fisse Conversations and Optional Improvement
+
+- Signed-in users can save and reopen Fisse conversations. Guest conversations are not saved to KorrectNG's conversation history.
+- Conversation text and any photo you attach are sent to Venice AI to generate a response. Photos are not retained in KorrectNG conversation history.
+- Each saved conversation has a separate, optional consent control for contributing de-identified excerpts to improve Fisse. Consent is off unless you turn it on.
+- If you opt in, common contact details and address patterns are removed where detected. Authorized reviewers can see the excerpts while reviewing them. Excerpts do not affect Fisse responses unless a reviewer approves written guidance.
+- When guidance is approved, the excerpt is removed and only the reviewed guidance is used. Rejecting an excerpt removes it. You can withdraw consent at any time; withdrawing or deleting the conversation also removes its associated insight and guidance.
+- Do not include information you do not want included in a reviewed excerpt. Automated redaction may not identify every personal detail.
+
+## 5. Data Retention
+
+Saved Fisse conversations remain in your account until you delete them. An opted-in excerpt is retained only for review; after approval, only the reviewed guidance remains. Rejecting the excerpt, withdrawing consent, or deleting its conversation removes the associated contribution.
+
+## 6. Data Security
 
 We implement reasonable security measures to protect your information, including encryption and secure data storage.
 
-## 5. Your Rights
+## 7. Your Rights
 
 You have the right to:
 - Access your personal data
@@ -283,7 +297,7 @@ You have the right to:
 - Request deletion of your data
 - Object to certain processing
 
-## 6. Contact Us
+## 8. Contact Us
 
 For privacy-related inquiries:
 

@@ -16,6 +16,9 @@ export interface IFisseConversation extends Document {
   category?: string;
   messages: IFisseMessage[];
   lastResult?: Record<string, unknown>;
+  learningConsent: boolean;
+  learningConsentAt?: Date;
+  learningInsightId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -40,6 +43,9 @@ const fisseConversationSchema = new Schema<IFisseConversation>(
     category: { type: String, maxlength: 100 },
     messages: { type: [fisseMessageSchema], default: [] },
     lastResult: { type: Schema.Types.Mixed },
+    learningConsent: { type: Boolean, default: false },
+    learningConsentAt: { type: Date },
+    learningInsightId: { type: Schema.Types.ObjectId, ref: 'FisseLearningInsight' },
   },
   { timestamps: true }
 );

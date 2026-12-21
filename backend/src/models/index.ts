@@ -68,5 +68,8 @@ export type { IReferral, ReferralStatus } from './Referral';
 export { default as FisseConversation } from './FisseConversation';
 export type { IFisseConversation, IFisseMessage } from './FisseConversation';
 
+export { default as FisseLearningInsight } from './FisseLearningInsight';
+export type { IFisseLearningInsight, IFisseLearningMessage } from './FisseLearningInsight';
+
 export { MaterialsAdvanceRequest } from './MaterialsAdvanceRequest';
 export type { IMaterialsAdvanceRequest, IMaterialItem, AdvanceRequestStatus } from './MaterialsAdvanceRequest';

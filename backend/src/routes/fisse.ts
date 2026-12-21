@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { AuthRequest, optionalProtect, protect } from '../middleware/auth';
 import { ArtisanProfile, MerchantProfile } from '../models';
 import FisseConversation from '../models/FisseConversation';
+import FisseLearningInsight from '../models/FisseLearningInsight';
+import { anonymizeFisseMessages } from '../services/fisseLearning';
 import { generateFisseResponse, getFollowUpFallbackResponse } from '../services/fisseAdvisor';
 
 const router = Router();
@@ -23,6 +25,9 @@ const createConversationSchema = z.object({
 const saveMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string().trim().min(1).max(4000),
+});
+const learningConsentSchema = z.object({
+  consent: z.boolean(),
 });
 const assistHistorySchema = z.array(
   z.object({
@@ -544,6 +549,70 @@ router.get('/conversations/:id', protect, async (req, res, next) => {
   }
 });
 
+router.put('/conversations/:id/learning-consent', protect, async (req, res, next) => {
+  try {
+    const validation = learningConsentSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ success: false, error: validation.error.errors[0].message });
+    }
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid conversation ID.' });
+    }
+
+    const conversation = await FisseConversation.findOne({
+      _id: req.params.id,
+      user: (req as AuthRequest).user!._id,
+    });
+    if (!conversation) {
+      return res.status(404).json({ success: false, error: 'Fisse conversation not found.' });
+    }
+
+    if (!validation.data.consent) {
+      if (conversation.learningInsightId) {
+        await FisseLearningInsight.findByIdAndDelete(conversation.learningInsightId);
+      }
+      conversation.learningConsent = false;
+      conversation.learningConsentAt = undefined;
+      conversation.learningInsightId = undefined;
+      await conversation.save();
+      return res.status(200).json({ success: true, data: { consent: false } });
+    }
+
+    if (conversation.learningConsent && conversation.learningInsightId) {
+      const existingInsight = await FisseLearningInsight.findById(conversation.learningInsightId)
+        .select('_id status')
+        .lean();
+      if (existingInsight) {
+        return res.status(200).json({
+          success: true,
+          data: { consent: true, status: existingInsight.status },
+        });
+      }
+    }
+
+    const result = conversation.lastResult as { intent?: unknown } | undefined;
+    const insight = await FisseLearningInsight.create({
+      category: conversation.category || 'General',
+      intent: typeof result?.intent === 'string' ? result.intent : 'clarify',
+      messages: anonymizeFisseMessages(conversation.messages),
+      status: 'pending',
+    });
+    conversation.learningConsent = true;
+    conversation.learningConsentAt = new Date();
+    conversation.learningInsightId = insight._id;
+    try {
+      await conversation.save();
+    } catch (error) {
+      await FisseLearningInsight.findByIdAndDelete(insight._id);
+      throw error;
+    }
+
+    res.status(201).json({ success: true, data: { consent: true, status: 'pending' } });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/conversations/:id/messages', protect, async (req, res, next) => {
   try {
     const validation = saveMessageSchema.safeParse(req.body);
@@ -582,13 +651,17 @@ router.delete('/conversations/:id', protect, async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Invalid conversation ID.' });
     }
 
-    const deleted = await FisseConversation.findOneAndDelete({
+    const conversation = await FisseConversation.findOne({
       _id: req.params.id,
       user: (req as AuthRequest).user!._id,
     });
-    if (!deleted) {
+    if (!conversation) {
       return res.status(404).json({ success: false, error: 'Fisse conversation not found.' });
     }
+    if (conversation.learningInsightId) {
+      await FisseLearningInsight.findByIdAndDelete(conversation.learningInsightId);
+    }
+    await conversation.deleteOne();
 
     res.status(200).json({ success: true });
   } catch (error) {
@@ -737,6 +810,23 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       clarifyingQuestion = fallback.clarifyingQuestion;
     }
     if (!findProfessionals && !emergency) {
+      if (responseRule.diyPossible) {
+        const reviewedGuidance = await FisseLearningInsight.find({
+          category: responseRule.label,
+          status: 'approved',
+        })
+          .sort({ reviewedAt: -1 })
+          .limit(2)
+          .select('guidance')
+          .lean();
+        solutions = [
+          ...solutions,
+          ...reviewedGuidance
+            .map((insight) => insight.guidance)
+            .filter((guidance): guidance is string => Boolean(guidance)),
+        ].slice(0, 5);
+      }
+
       const personalized = await generateFisseResponse({
         problem,
         symptoms,

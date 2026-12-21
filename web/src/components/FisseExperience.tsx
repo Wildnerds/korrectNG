@@ -81,6 +81,7 @@ interface ConversationDetail {
   title: string;
   problem: string;
   symptoms: string;
+  learningConsent?: boolean;
   location?: string;
   messages: Array<{
     role: 'user' | 'assistant';
@@ -196,6 +197,8 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
   const [professionalsRequested, setProfessionalsRequested] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [learningConsent, setLearningConsent] = useState(false);
+  const [learningConsentSaving, setLearningConsentSaving] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [chatInput, setChatInput] = useState('');
@@ -314,6 +317,26 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     }
   };
 
+  const updateLearningConsent = async (consent: boolean) => {
+    if (!conversationId || !user) return;
+    setLearningConsentSaving(true);
+    setError('');
+    try {
+      const response = await apiFetch<{ consent: boolean }>(
+        `/fisse/conversations/${conversationId}/learning-consent`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ consent }),
+        }
+      );
+      setLearningConsent(response.data?.consent === true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update Fisse learning consent.');
+    } finally {
+      setLearningConsentSaving(false);
+    }
+  };
+
   const startNewChat = () => {
     setStep('problem');
     setProblem('');
@@ -324,6 +347,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     setProfessionalsRequested(false);
     setChatMessages([]);
     setConversationId(null);
+    setLearningConsent(false);
     setChatInput('');
     setShowHistory(false);
     setPendingImage(null);
@@ -543,6 +567,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
       const loadedResult = isFisseResult(conversation.lastResult) ? conversation.lastResult : null;
       setPendingImage(null);
       setConversationId(conversation._id);
+      setLearningConsent(conversation.learningConsent === true);
       setProblem(conversation.problem);
       setSymptoms(conversation.symptoms || '');
       setLocation(conversation.location || '');
@@ -887,6 +912,29 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                           Find a professional
                         </button>
                       </>
+                    )}
+                  </div>
+                )}
+
+                {user && conversationId && !result.emergency && (
+                  <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-4">
+                    <label className="flex items-start gap-2 text-sm font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={learningConsent}
+                        onChange={(event) => void updateLearningConsent(event.target.checked)}
+                        disabled={learningConsentSaving}
+                        className="mt-1 accent-brand-green"
+                      />
+                      <span>Allow this conversation to help improve Fisse</span>
+                    </label>
+                    <p className="mt-2 text-xs leading-5 text-brand-gray">
+                      Optional: common contact details and address patterns are removed from excerpts before an authorized reviewer sees them. Fisse only uses guidance after a reviewer approves it. Turn this off anytime to remove this conversation’s contribution.
+                    </p>
+                    {learningConsent && (
+                      <p className="mt-2 text-xs font-semibold text-brand-green">
+                        This conversation is opted in for review.
+                      </p>
                     )}
                   </div>
                 )}

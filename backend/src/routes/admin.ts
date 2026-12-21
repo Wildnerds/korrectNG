@@ -4,8 +4,15 @@ import { protect, authorize, AuthRequest } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 import { adminLimiter } from '../middleware/rateLimiter';
 import { sendEmail, emailTemplates } from '../utils/email';
+import FisseLearningInsight from '../models/FisseLearningInsight';
+import { z } from 'zod';
+import mongoose from 'mongoose';
 
 const router = Router();
+const fisseLearningReviewSchema = z.object({
+  decision: z.enum(['approve', 'reject']),
+  guidance: z.string().trim().max(1000).optional(),
+});
 
 // All admin routes require admin role and rate limiting
 router.use(adminLimiter, protect, authorize('admin'));
@@ -732,6 +739,64 @@ router.get('/merchant-stats', async (_req, res, next) => {
         totalPlatformFees,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/fisse-learning', async (req, res, next) => {
+  try {
+    const status = req.query.status || 'pending';
+    if (status !== 'pending' && status !== 'approved') {
+      return res.status(400).json({ success: false, error: 'Invalid Fisse insight status.' });
+    }
+    const insights = await FisseLearningInsight.find({ status })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .select('_id category intent messages guidance createdAt')
+      .lean();
+
+    res.status(200).json({ success: true, data: insights });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/fisse-learning/:id/review', async (req: AuthRequest, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid Fisse insight ID.' });
+    }
+    const validation = fisseLearningReviewSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ success: false, error: validation.error.errors[0].message });
+    }
+
+    const insight = await FisseLearningInsight.findById(req.params.id);
+    if (!insight || insight.status !== 'pending') {
+      throw new AppError('Pending Fisse insight not found', 404);
+    }
+
+    if (validation.data.decision === 'reject') {
+      await insight.deleteOne();
+      return res.status(200).json({ success: true, message: 'Insight rejected and removed.' });
+    }
+
+    const guidance = validation.data.guidance?.trim();
+    if (!guidance || guidance.length < 20) {
+      return res.status(400).json({
+        success: false,
+        error: 'Approved guidance must be at least 20 characters.',
+      });
+    }
+
+    insight.status = 'approved';
+    insight.guidance = guidance;
+    insight.messages = [];
+    insight.reviewedAt = new Date();
+    await insight.save();
+
+    res.status(200).json({ success: true, message: 'Reviewed guidance approved for Fisse.' });
   } catch (error) {
     next(error);
   }
