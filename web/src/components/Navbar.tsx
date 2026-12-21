@@ -51,7 +51,9 @@ export default function Navbar() {
               className="h-10 w-[60px] rounded-md object-cover"
               priority
             />
-            <span>KorrectNG</span>
+            <span>
+              Korrect<span className="text-brand-orange">NG</span>
+            </span>
           </Link>
 
           <div className="hidden md:flex items-center gap-8">
