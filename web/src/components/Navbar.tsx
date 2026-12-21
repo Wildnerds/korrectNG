@@ -42,7 +42,22 @@ export default function Navbar() {
     <nav className="bg-white shadow-sm sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
-          <Link href="/" aria-label="KorrectNG home" className="flex items-center gap-2 text-xl font-bold text-brand-green">
+          <Link
+            href="/"
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              ) return;
+              event.preventDefault();
+              window.location.assign('/');
+            }}
+            aria-label="KorrectNG home"
+            className="flex items-center gap-2 text-xl font-bold text-brand-green"
+          >
             <Image
               src="/images/korrectng-logo.png"
               alt=""
