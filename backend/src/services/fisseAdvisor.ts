@@ -25,6 +25,30 @@ export interface FisseAdvisorResult {
   sources: FisseSource[];
 }
 
+function getUnaskedQuestion(
+  candidates: string[],
+  history: FisseAdvisorInput['history']
+): string | null {
+  const previousAssistantMessages = history
+    .filter((message) => message.role === 'assistant')
+    .map((message) => message.content.toLowerCase());
+  return candidates.find((candidate) =>
+    previousAssistantMessages.every((message) => !message.includes(candidate.toLowerCase()))
+  ) || null;
+}
+
+function getUnrepeatedMessage(
+  candidates: string[],
+  history: FisseAdvisorInput['history']
+): string {
+  const previousAssistantMessages = history
+    .filter((message) => message.role === 'assistant')
+    .map((message) => message.content.toLowerCase());
+  return candidates.find((candidate) =>
+    previousAssistantMessages.every((message) => !message.includes(candidate.toLowerCase()))
+  ) || candidates[candidates.length - 1];
+}
+
 export function getMaterialsFallbackResponse(
   input: Pick<FisseAdvisorInput, 'problem' | 'symptoms' | 'userMessage' | 'history'>
 ): FisseAdvisorResult {
@@ -47,42 +71,76 @@ export function getMaterialsFallbackResponse(
   if (/\b(?:floor\s+tiles?|floor\s+tiling|tiling\s+(?:the\s+)?floor)\b/i.test(details)) {
     const areaLabel = area ? `${area} of ` : '';
     return {
-      message: `Great—${areaLabel}floor tiling. I can estimate the tile count once I know the tile dimensions; adhesive and grout quantities depend on each product’s coverage and the floor conditions.`,
+      message: getUnrepeatedMessage(
+        [
+          `Great—${areaLabel}floor tiling. I can estimate the tile count once I know the tile dimensions; adhesive and grout quantities depend on each product’s coverage and the floor conditions.`,
+          `I’ve noted the ${areaLabel}floor-tiling details. Tile count depends on tile dimensions, while adhesive and grout depend on product coverage and floor conditions.`,
+          `The floor area and tiling work are noted. I still need tile dimensions to estimate tile count; product coverage is needed for adhesive and grout.`,
+        ],
+        input.history
+      ),
       solutions: [
         area ? `Floor area noted: ${area}.` : 'Measure the floor area to estimate the quantity of tiles.',
         'Common materials include tiles, adhesive, grout, and spacers; levelling compound depends on the existing floor.',
         'Adhesive and grout quantities should follow the product coverage and the tile and joint specifications.',
       ],
-      clarifyingQuestion:
-        'What tile size are you considering (for example, 60 × 60 cm), or would you like help comparing sizes?',
+      clarifyingQuestion: getUnaskedQuestion(
+        [
+          'What tile size are you considering (for example, 60 × 60 cm), or would you like help comparing sizes?',
+          'Is the existing floor level and in good condition, or will it need preparation?',
+        ],
+        input.history
+      ),
       sources: [],
     };
   }
 
   if (area) {
     return {
-      message: `Thanks—${area} is a useful starting area. I can estimate quantities once I know what the area is for and which material you plan to use.`,
+      message: getUnrepeatedMessage(
+        [
+          `Thanks—${area} is a useful starting area. I can estimate quantities once I know what the area is for and which material you plan to use.`,
+          `I’ve recorded ${area}. The next step is identifying the work and material so I can estimate quantities accurately.`,
+        ],
+        input.history
+      ),
       solutions: [
         `Area noted: ${area}.`,
         'The quantity depends on whether this is floor area, roof area, wall surface, or another type of work.',
         'Share the project type and material or product specification before estimating quantities.',
       ],
-      clarifyingQuestion:
-        'What is that area for—floor tiling, painting, roofing, masonry, or something else—and what material or finish are you considering?',
+      clarifyingQuestion: getUnaskedQuestion(
+        [
+          'What is that area for—floor tiling, painting, roofing, masonry, or something else—and what material or finish are you considering?',
+          'Which material or product have you chosen, and is the area for a floor, roof, wall, or another surface?',
+        ],
+        input.history
+      ),
       sources: [],
     };
   }
 
   if (hasFollowUpDetails) {
     return {
-      message: 'Thanks, that helps. I can narrow down the materials estimate once I know the exact work and material.',
+      message: getUnrepeatedMessage(
+        [
+          'Thanks, that helps. I can narrow down the materials estimate once I know the exact work and material.',
+          'I’ve added those details. Tell me the specific work and material next so I can make the estimate more useful.',
+        ],
+        input.history
+      ),
       solutions: [
         'Identify the surface or structure you plan to work on.',
         'Note its measurements and the material or finish you prefer.',
         'Check product specifications and delivery terms before buying.',
       ],
-      clarifyingQuestion:
-        'What are you building or repairing, and what measurements or material preferences can you share?',
+      clarifyingQuestion: getUnaskedQuestion(
+        [
+          'What are you building or repairing, and what measurements or material preferences can you share?',
+          'Which materials or finish are you considering for the work?',
+        ],
+        input.history
+      ),
       sources: [],
     };
   }
@@ -94,8 +152,217 @@ export function getMaterialsFallbackResponse(
       'Compare material specifications, delivery costs, and return terms before purchasing.',
       'For structural, electrical, or other specialist work, ask a qualified professional to assess the job.',
     ],
-    clarifyingQuestion:
-      'What are you building or repairing, and what area or measurements do you have?',
+    clarifyingQuestion: getUnaskedQuestion(
+      ['What are you building or repairing, and what area or measurements do you have?'],
+      input.history
+    ),
+    sources: [],
+  };
+}
+
+export function getFollowUpFallbackResponse(
+  input: Pick<
+    FisseAdvisorInput,
+    'problem' | 'symptoms' | 'userMessage' | 'history' | 'intent' | 'category' | 'approvedSteps'
+  >
+): FisseAdvisorResult {
+  if (input.intent === 'materials') {
+    return getMaterialsFallbackResponse(input);
+  }
+
+  const details = [
+    input.problem,
+    input.symptoms,
+    input.userMessage,
+    ...input.history.filter((message) => message.role === 'user').map((message) => message.content),
+  ].filter(Boolean).join(' ');
+  const normalizedDetails = details.toLowerCase();
+  const areaMatch = details.match(
+    /\b\d[\d,]*(?:\.\d+)?\s*(?:m(?:²|2)|sqm\b|square\s+(?:metres?|meters?))/i
+  );
+  const area = areaMatch?.[0].replace(/\s+/g, ' ').trim();
+  const normalizedLatestMessage = (input.userMessage || input.symptoms).toLowerCase();
+  let message: string;
+  let clarifyingQuestion: string | null;
+
+  if (input.intent === 'project') {
+    message = getUnrepeatedMessage(
+      area
+        ? [
+            `Thanks—I've noted ${area} for the project. We can use that to shape the scope before choosing materials or trades.`,
+            `The project area is recorded as ${area}. I’ll use that as we clarify the work and priorities.`,
+          ]
+        : [
+            'Thanks, that gives the project a clearer starting point. I can help organize the scope before you choose materials or trades.',
+            'I’ve added that to the project plan. We can keep narrowing the scope before choosing materials or trades.',
+          ],
+      input.history
+    );
+    clarifyingQuestion = getUnaskedQuestion(
+      /\b(?:cabinet|cupboard|storage|layout)\b/i.test(normalizedDetails)
+        ? [
+            'Are you keeping the current layout and plumbing, and what are the approximate room dimensions?',
+            'What finish and budget should guide the cabinet and storage choices?',
+          ]
+        : [
+            'Which changes are your top priorities, and what rough dimensions or budget should guide the plan?',
+            'What finish are you aiming for, and are there existing plumbing or electrical points to keep?',
+          ],
+      input.history
+    );
+  } else if (input.intent === 'installation') {
+    message = getUnrepeatedMessage(
+      [
+        'Thanks, that adds useful context for planning the installation. I can help check the requirements without guessing about compatibility or safety.',
+        'I’ve added those installation details. The product specifications and existing connection will determine what is compatible.',
+      ],
+      input.history
+    );
+    clarifyingQuestion = getUnaskedQuestion(
+      [
+        'What make or model are you considering, and what existing fixture or connection will it use?',
+        'What are the product dimensions and the installation location?',
+      ],
+      input.history
+    );
+  } else if (input.intent === 'maintenance') {
+    message = getUnrepeatedMessage(
+      [
+        'Thanks, that helps narrow the maintenance plan. The right schedule depends on the specific item and its service history.',
+        'I’ve noted that maintenance detail. The item model and service record will help identify the right next check.',
+      ],
+      input.history
+    );
+    clarifyingQuestion = getUnaskedQuestion(
+      [
+        'What make or model is it, and what maintenance was done most recently?',
+        'Is there a maintenance schedule in the product manual, or has anything changed since its last service?',
+      ],
+      input.history
+    );
+  } else if (input.intent === 'question') {
+    message = getUnrepeatedMessage(
+      [
+        'Thanks for adding that context. I can’t verify a technical or product-specific answer without reliable information about the exact product or conditions.',
+        'That context helps narrow the question. I don’t want to guess at product-specific guidance without details I can verify.',
+      ],
+      input.history
+    );
+    clarifyingQuestion = getUnaskedQuestion(
+      [
+        'What brand or model is involved, and where will the material or product be used?',
+        'What size, finish, or performance requirement matters most for this choice?',
+      ],
+      input.history
+    );
+  } else if (input.intent === 'clarify') {
+    message = getUnrepeatedMessage(
+      [
+        'Thanks, that helps me understand what you’re trying to do. I’ll keep the next step focused on your goal rather than assume there is a fault.',
+        'I’ve added that context and will keep the guidance focused on what you want to accomplish.',
+      ],
+      input.history
+    );
+    clarifyingQuestion = getUnaskedQuestion(
+      [
+        'Which item or space is involved, and are you planning work or trying to fix something that has stopped working?',
+        'What outcome are you hoping for, and what is the main detail you want help with?',
+      ],
+      input.history
+    );
+  } else {
+    message = getUnrepeatedMessage(
+      [
+        `Thanks, that detail helps narrow the ${input.category.toLowerCase()}. I can suggest safe observations, but I can’t confirm a cause from chat alone.`,
+        `I’ve added that observation for the ${input.category.toLowerCase()}. We can use it to choose another safe check without assuming a cause.`,
+      ],
+      input.history
+    );
+    if (input.category === 'Electrical issue') {
+      clarifyingQuestion = getUnaskedQuestion(
+        /\b(?:room|whole|property|multiple|one light|socket)\b/i.test(normalizedDetails)
+          ? [
+              'Did this start after a power outage or after using a particular appliance? Keep clear of damaged wiring.',
+              'Have you noticed any burning smell, heat, or visible damage? Do not touch the affected equipment.',
+            ]
+          : [
+              'Is it one light or socket, one room, or the whole property? Keep clear of any exposed or damaged wiring.',
+              'Did it start after an outage or after using a particular appliance? Stay clear of damaged wiring.',
+            ],
+        input.history
+      );
+    } else if (input.category === 'Plumbing issue') {
+      clarifyingQuestion = getUnaskedQuestion(
+        /\b(?:tap|pipe|toilet|ceiling|drain)\b/i.test(normalizedDetails)
+          ? [
+              'Is the water still flowing or spreading, and have you been able to stop it safely at a nearby valve?',
+              'Has the leak affected any nearby electrical equipment or made the area unsafe?',
+            ]
+          : [
+              'Which fixture or area is affected, and is water still flowing or spreading? Keep water away from electrical equipment.',
+              'When did you first notice the leak, and has it reached another room or surface?',
+            ],
+        input.history
+      );
+    } else if (input.category === 'Air conditioning issue') {
+      clarifyingQuestion = getUnaskedQuestion(
+        /\b(?:airflow|blow|cooling|filter|thermostat)\b/i.test(normalizedDetails)
+          ? [
+              'When did this change start, and is there any warning light or code on the display? Do not open the unit.',
+              'Does the issue happen in every mode, and is the thermostat showing a warning? Do not open the unit.',
+            ]
+          : [
+              'When switched on, is there no power, airflow without cooling, or an unusual noise? Do not open the unit.',
+              'When did you first notice the change, and is there a warning light or code? Do not open the unit.',
+            ],
+        input.history
+      );
+    } else if (input.category === 'Appliance issue') {
+      clarifyingQuestion = getUnaskedQuestion(
+        /\b(?:model|code|error|grinding|leaking|noise|not turning|not working)\b/i.test(normalizedDetails)
+          ? [
+              'When did this start, and did anything change just before it happened? Stop using it if it is hot, sparking, smoking, or leaking near electricity.',
+              'Does the issue happen every time, and is there any visible damage or warning light?',
+            ]
+          : [
+              'What does the appliance do when switched on, and is there a warning code? Keep clear if it is hot, sparking, smoking, or leaking near electricity.',
+              'What make or model is it, and when did you first notice the issue?',
+            ],
+        input.history
+      );
+    } else if (input.category === 'Vehicle issue') {
+      clarifyingQuestion = getUnaskedQuestion(
+        /\b(?:safe|road|traffic|hazard|shoulder|parking)\b/i.test(normalizedDetails)
+          ? [
+              'What happens when you try to start it: does it crank, click, or do nothing? Stay clear of traffic and do not stand behind the vehicle.',
+              'Are there warning lights on the dashboard, and what make, model, and year is the vehicle?',
+            ]
+          : [
+              'Are you safely off the road and away from traffic? If so, what happens when you try to start it?',
+              'What warning lights are showing, and what make, model, and year is the vehicle?',
+            ],
+        input.history
+      );
+    } else {
+      clarifyingQuestion = getUnaskedQuestion(
+        normalizedLatestMessage
+          ? [
+              'When did you first notice this, and has it changed or spread since then?',
+              'Which exact item or part of the space is affected?',
+            ]
+          : [
+              'What changed, and when did you first notice it?',
+              'Which exact item or part of the space is affected?',
+            ],
+        input.history
+      );
+    }
+  }
+
+  return {
+    message,
+    solutions: input.approvedSteps.slice(0, 3),
+    clarifyingQuestion,
     sources: [],
   };
 }

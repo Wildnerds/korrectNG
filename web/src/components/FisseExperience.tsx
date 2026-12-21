@@ -169,6 +169,19 @@ function isFisseResult(value: unknown): value is FisseResult {
   );
 }
 
+function getFisseHistory(messages: ChatMessage[]) {
+  return messages.slice(-12).map((message) => {
+    const clarifyingQuestion =
+      message.role === 'assistant' ? message.data?.clarifyingQuestion : null;
+    return {
+      role: message.role,
+      content: clarifyingQuestion
+        ? `${message.content}\nClarifying question asked: ${clarifyingQuestion}`
+        : message.content,
+    };
+  });
+}
+
 export default function FisseExperience({ compact = false, autoOpen = false, dense = false }: Props) {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -404,7 +417,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem, symptoms, conversationId, userMessage, history: chatMessages.slice(-12), image: imageDataUrl }),
+        body: JSON.stringify({ problem, symptoms, conversationId, userMessage, history: getFisseHistory(chatMessages), image: imageDataUrl }),
       });
       if (!response.data) throw new Error('Fisse could not prepare safe next steps.');
       setPendingImage(null);
@@ -446,7 +459,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
           symptoms: updatedSymptoms,
           conversationId,
           userMessage: answer,
-          history: chatMessages.slice(-12),
+          history: getFisseHistory(chatMessages),
           image: attachment?.dataUrl,
         }),
       });
@@ -499,7 +512,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
     try {
       const response = await apiFetch<FisseResult>('/fisse/assist', {
         method: 'POST',
-        body: JSON.stringify({ problem, symptoms, location, findProfessionals: true, conversationId, userMessage, history: chatMessages.slice(-12) }),
+        body: JSON.stringify({ problem, symptoms, location, findProfessionals: true, conversationId, userMessage, history: getFisseHistory(chatMessages) }),
       });
       if (!response.data) throw new Error('Fisse could not prepare a recommendation.');
       setResult(response.data);

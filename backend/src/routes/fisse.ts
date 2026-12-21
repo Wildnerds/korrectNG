@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AuthRequest, optionalProtect, protect } from '../middleware/auth';
 import { ArtisanProfile, MerchantProfile } from '../models';
 import FisseConversation from '../models/FisseConversation';
-import { generateFisseResponse, getMaterialsFallbackResponse } from '../services/fisseAdvisor';
+import { generateFisseResponse, getFollowUpFallbackResponse } from '../services/fisseAdvisor';
 
 const router = Router();
 const fisseLimiter = rateLimit({
@@ -707,7 +707,12 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
     let sources: Array<{ title: string; url: string }> = [];
     const conversationHistory = (conversation?.messages || historyValidation.data).map((entry) => ({
       role: entry.role,
-      content: entry.content,
+      content:
+        entry.role === 'assistant' &&
+        typeof entry.data?.clarifyingQuestion === 'string' &&
+        entry.data.clarifyingQuestion
+          ? `${entry.content}\nClarifying question asked: ${entry.data.clarifyingQuestion}`
+          : entry.content,
     }));
     let clarifyingQuestion: string | null =
       !symptoms &&
@@ -717,12 +722,15 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       requestIntent !== 'question'
         ? getInitialFollowUp(problem, responseRule)
         : null;
-    if (materialsRequest && !findProfessionals && !emergency) {
-      const fallback = getMaterialsFallbackResponse({
+    if ((materialsRequest || symptoms || userMessage) && !findProfessionals && !emergency) {
+      const fallback = getFollowUpFallbackResponse({
         problem,
         symptoms,
         userMessage,
         history: conversationHistory,
+        intent: requestIntent,
+        category: responseRule.label,
+        approvedSteps: solutions,
       });
       message = fallback.message;
       solutions = fallback.solutions;

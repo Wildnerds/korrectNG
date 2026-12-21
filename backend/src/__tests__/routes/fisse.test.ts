@@ -257,7 +257,10 @@ describe('Fisse DIY assistance', () => {
         userMessage: 'the measurement is 450 square meter',
         history: [
           { role: 'user', content: 'I need building materials' },
-          { role: 'assistant', content: response.body.data.message },
+          {
+            role: 'assistant',
+            content: `${response.body.data.message}\nClarifying question asked: ${response.body.data.clarifyingQuestion}`,
+          },
         ],
       });
 
@@ -276,9 +279,15 @@ describe('Fisse DIY assistance', () => {
         userMessage: 'it is for floor tiling',
         history: [
           { role: 'user', content: 'I need building materials' },
-          { role: 'assistant', content: response.body.data.message },
+          {
+            role: 'assistant',
+            content: `${response.body.data.message}\nClarifying question asked: ${response.body.data.clarifyingQuestion}`,
+          },
           { role: 'user', content: 'the space measurement is 450 sqm' },
-          { role: 'assistant', content: followUp.body.data.message },
+          {
+            role: 'assistant',
+            content: `${followUp.body.data.message}\nClarifying question asked: ${followUp.body.data.clarifyingQuestion}`,
+          },
         ],
       });
 
@@ -287,6 +296,121 @@ describe('Fisse DIY assistance', () => {
     expect(projectDetails.body.data.message).not.toContain('what the area is for');
     expect(projectDetails.body.data.clarifyingQuestion).toContain('tile size');
     expect(projectDetails.body.data.solutions.join(' ')).toContain('adhesive, grout, and spacers');
+  });
+
+  it('uses new details in follow-ups for repair, project, installation, maintenance, and question requests', async () => {
+    const cases = [
+      {
+        problem: 'My AC is not cooling',
+        answer: 'The airflow is normal but the room stays warm',
+        expectedIntent: 'repair',
+        expectedQuestion: 'When did this change start',
+      },
+      {
+        problem: 'I want to renovate my kitchen',
+        answer: 'I want new cabinets and more storage',
+        expectedIntent: 'project',
+        expectedQuestion: 'current layout and plumbing',
+      },
+      {
+        problem: 'I want to install a ceiling fan in my bedroom',
+        answer: 'It will go in the main bedroom',
+        expectedIntent: 'installation',
+        expectedQuestion: 'make or model',
+      },
+      {
+        problem: 'I need maintenance for my air conditioner',
+        answer: 'It was last serviced six months ago',
+        expectedIntent: 'maintenance',
+        expectedQuestion: 'make or model',
+      },
+      {
+        problem: 'What tile should I use for a bathroom floor?',
+        answer: 'It is a wet bathroom floor used daily',
+        expectedIntent: 'question',
+        expectedQuestion: 'brand or model',
+      },
+      {
+        problem: 'Help me with something at home',
+        answer: 'I am planning something',
+        expectedIntent: 'clarify',
+        expectedQuestion: 'Which item or space is involved',
+      },
+    ];
+
+    for (const testCase of cases) {
+      const initial = await request(app)
+        .post('/api/v1/fisse/assist')
+        .send({ problem: testCase.problem });
+      expect(initial.status).toBe(200);
+
+      const followUp = await request(app)
+        .post('/api/v1/fisse/assist')
+        .send({
+          problem: testCase.problem,
+          symptoms: testCase.answer,
+          userMessage: testCase.answer,
+          history: [
+            { role: 'user', content: testCase.problem },
+            {
+              role: 'assistant',
+              content: `${initial.body.data.message}\nClarifying question asked: ${initial.body.data.clarifyingQuestion || ''}`,
+            },
+          ],
+        });
+
+      expect(followUp.status).toBe(200);
+      expect(followUp.body.data.intent).toBe(testCase.expectedIntent);
+      expect(followUp.body.data.message).not.toBe(initial.body.data.message);
+      expect(followUp.body.data.clarifyingQuestion).toContain(testCase.expectedQuestion);
+    }
+  });
+
+  it('uses earlier clarifying questions to avoid repeating them in later turns', async () => {
+    const problem = 'My AC is not cooling';
+    const initial = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({ problem });
+    const firstAnswer = 'The airflow is normal but the room stays warm';
+    const firstFollowUp = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({
+        problem,
+        symptoms: firstAnswer,
+        userMessage: firstAnswer,
+        history: [
+          { role: 'user', content: problem },
+          {
+            role: 'assistant',
+            content: `${initial.body.data.message}\nClarifying question asked: ${initial.body.data.clarifyingQuestion}`,
+          },
+        ],
+      });
+
+    const secondFollowUp = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({
+        problem,
+        symptoms: `${firstAnswer}; it began yesterday`,
+        userMessage: 'It began yesterday',
+        history: [
+          { role: 'user', content: problem },
+          {
+            role: 'assistant',
+            content: `${initial.body.data.message}\nClarifying question asked: ${initial.body.data.clarifyingQuestion}`,
+          },
+          { role: 'user', content: firstAnswer },
+          {
+            role: 'assistant',
+            content: `${firstFollowUp.body.data.message}\nClarifying question asked: ${firstFollowUp.body.data.clarifyingQuestion}`,
+          },
+        ],
+      });
+
+    expect(secondFollowUp.status).toBe(200);
+    expect(secondFollowUp.body.data.message).not.toBe(firstFollowUp.body.data.message);
+    expect(secondFollowUp.body.data.clarifyingQuestion).toContain('Does the issue happen in every mode');
+    expect(secondFollowUp.body.data.clarifyingQuestion).not.toContain('When did this change start');
   });
 
   it('handles a kitchen renovation as a planning request rather than a repair problem', async () => {
