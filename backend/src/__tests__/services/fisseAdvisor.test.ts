@@ -100,13 +100,27 @@ describe('generateFisseResponse', () => {
   });
 
   it('keeps informational questions out of repair framing', async () => {
-    post.mockResolvedValueOnce({
-      data: {
-        choices: [{
-          message: { content: JSON.stringify(firstPassResponse(false)) },
-        }],
-      },
-    } as never);
+    post
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: { content: JSON.stringify(firstPassResponse(false)) },
+          }],
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                message: 'Ceramic and porcelain tiles differ in density and water absorption.',
+                relevantStepIndexes: [],
+                clarifyingQuestion: null,
+              }),
+            },
+          }],
+        },
+      } as never);
 
     await generateFisseResponse({
       problem: 'What is the difference between ceramic and porcelain tiles?',
@@ -122,6 +136,59 @@ describe('generateFisseResponse', () => {
     const systemPrompt = post.mock.calls[0][1].messages[0].content as string;
     expect(systemPrompt).toContain('The user is asking a general home-improvement question');
     expect(systemPrompt).not.toContain('For repair requests');
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1][1].venice_parameters.enable_web_search).toBe('on');
+  });
+
+  it('always uses Venice web search for questions even when triage does not request it', async () => {
+    post
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: { content: JSON.stringify(firstPassResponse(false)) },
+          }],
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                message: 'The exact requirements depend on the product model. Check its official manual before choosing a compatible part.^1^',
+                relevantStepIndexes: [],
+                clarifyingQuestion: 'What is the model number?',
+              }),
+            },
+          }],
+          venice_parameters: {
+            web_search_citations: [
+              { title: 'Official product manual', url: 'https://example.com/manual' },
+            ],
+          },
+        },
+      } as never);
+
+    const result = await generateFisseResponse({
+      problem: 'Which replacement filter fits this AC model?',
+      symptoms: '',
+      userMessage: 'I need the correct filter size.',
+      category: 'Home-improvement question',
+      intent: 'question',
+      diyPossible: true,
+      approvedSteps: [],
+      history: [],
+    });
+
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[0][1].messages[0].content).toContain('authoritative source would materially improve accuracy');
+    expect(post.mock.calls[1][1].model).toBe('test-specialist-model');
+    expect(post.mock.calls[1][1].venice_parameters).toEqual({
+      include_venice_system_prompt: false,
+      enable_web_search: 'on',
+      enable_web_citations: true,
+      web_search_provider: 'exa',
+    });
+    expect(result?.sources).toEqual([{ title: 'Official product manual', url: 'https://example.com/manual' }]);
   });
 
   it('preserves Markdown structure in concise, safety-first follow-ups', async () => {

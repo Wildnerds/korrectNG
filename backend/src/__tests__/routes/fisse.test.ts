@@ -127,6 +127,46 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.data.clarifyingQuestion).toContain('- Nothing happens');
   });
 
+  it('asks different, item-specific follow-up questions for electrical, plumbing, AC, and appliance faults', async () => {
+    const cases = [
+      {
+        problem: 'My bedroom light is not working',
+        expectedCategory: 'Electrical issue',
+        expectedQuestion: 'one light or socket',
+      },
+      {
+        problem: 'Water is leaking from my kitchen tap',
+        expectedCategory: 'Plumbing issue',
+        expectedQuestion: 'Where is the water coming from',
+      },
+      {
+        problem: 'My AC is not cooling',
+        expectedCategory: 'Air conditioning issue',
+        expectedQuestion: 'airflow but no cooling',
+      },
+      {
+        problem: 'My washing machine is making a grinding noise',
+        expectedCategory: 'Appliance issue',
+        expectedQuestion: 'Which appliance and model',
+      },
+      {
+        problem: 'Solar power issue',
+        expectedCategory: 'Solar power issue',
+        expectedQuestion: 'Without touching the system',
+      },
+    ];
+
+    for (const testCase of cases) {
+      const response = await request(app)
+        .post('/api/v1/fisse/assist')
+        .send({ problem: testCase.problem });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.category).toBe(testCase.expectedCategory);
+      expect(response.body.data.clarifyingQuestion).toContain(testCase.expectedQuestion);
+    }
+  });
+
   it('rejects image data with a MIME type that does not match the actual image bytes', async () => {
     const response = await request(app)
       .post('/api/v1/fisse/assist')

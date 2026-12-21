@@ -330,6 +330,7 @@ function getRequestIntent(text: string, rule: Rule, emergency: boolean, solarIns
 }
 
 function getInitialFollowUp(problem: string, rule: Rule) {
+  const normalizedProblem = problem.toLowerCase();
   if (rule.label === 'Vehicle issue') {
     return [
       'What happened (did it stop while driving, refuse to start, overheat, or lose power), and what make, model, and year is it?',
@@ -341,6 +342,29 @@ function getInitialFollowUp(problem: string, rule: Rule) {
       '- Engine starts but switches off',
       '- Dashboard lights come on, but the engine will not turn',
     ].join('\n');
+  }
+  if (rule.label === 'Electrical issue') {
+    return 'Which part is affected: one light or socket, one room, or the whole property? If you can tell without going near anything unsafe, did it start after an outage or after using a particular appliance?';
+  }
+  if (rule.label === 'Plumbing issue') {
+    return normalizedProblem.includes('blocked') || normalizedProblem.includes('clog')
+      ? 'Which drain or fixture is blocked, and is water backing up in just that one place or in several places?'
+      : 'Where is the water coming from (tap, pipe, toilet, or ceiling), and is it still flowing or spreading? Keep water away from electrical equipment.';
+  }
+  if (rule.label === 'Air conditioning issue') {
+    return 'What happens when you switch it on: no power, airflow but no cooling, water leaking, or an unusual noise? When did you first notice it?';
+  }
+  if (rule.label === 'Generator or backup power issue') {
+    return 'What happens when you try to use it: it will not start, starts but gives no power, stops after starting, or shows a warning? Is it outdoors in a well-ventilated area? Do not refuel or touch hot parts.';
+  }
+  if (rule.label === 'Phone repair issue') {
+    return 'What is the phone doing: not charging, not turning on, a damaged screen, or something else? If it is hot, swollen, smoking, or smells unusual, stop charging it and keep it away from you.';
+  }
+  if (rule.label === 'Appliance issue') {
+    return 'Which appliance and model is it, and what happens when you use it (for example, no power, an error code, leaking, or an unusual noise)? If it is smoking, sparking, unusually hot, or leaking near electricity, stop using it and keep clear.';
+  }
+  if (rule.label === 'Solar power issue' && !isSolarInstallationRequest(problem)) {
+    return 'Without touching the system, what do you notice: no power, an inverter warning or code, a battery that is not charging, or something else?';
   }
   if (rule.intent === 'clarify') {
     return 'What are you trying to do, and which item or space is involved?';
@@ -358,7 +382,7 @@ function getInitialFollowUp(problem: string, rule: Rule) {
     return null;
   }
   if (rule.label === 'Home maintenance issue') {
-    return 'Where is the damage, and when did you first notice it?';
+    return 'Where exactly is the issue, when did you first notice it, and has it changed or spread since then?';
   }
   if (rule.intent === 'materials') {
     return 'What are you building or repairing, and which materials do you need? If you have rough measurements, share those too.';
@@ -686,7 +710,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       !userMessage &&
       !findProfessionals &&
       !emergency &&
-      (responseRule.diyPossible || solarInstallationRequest || responseRule.label === 'Vehicle issue')
+      requestIntent !== 'question'
         ? getInitialFollowUp(problem, responseRule)
         : null;
     if (!findProfessionals && !emergency) {
