@@ -12,7 +12,7 @@
     "mobile"
   ],
   "scripts": {
-    "render:build": "pnpm install && pnpm build:shared && pnpm build:backend",
+    "render:build": "pnpm install && pnpm build:packages && pnpm build:backend",
     "render:start": "pnpm --filter @korrectng/backend start",
     "vercel:build": "pnpm build:shared && pnpm build:web",
     "dev:backend": "pnpm --filter @korrectng/backend dev",
