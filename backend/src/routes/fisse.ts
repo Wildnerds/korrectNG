@@ -705,6 +705,10 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       message = 'I understand this can be concerning. I can help you make sense of what you’ve noticed, but this may need a qualified professional rather than a repair attempt at home.';
     }
     let sources: Array<{ title: string; url: string }> = [];
+    const conversationHistory = (conversation?.messages || historyValidation.data).map((entry) => ({
+      role: entry.role,
+      content: entry.content,
+    }));
     let clarifyingQuestion: string | null =
       !symptoms &&
       !userMessage &&
@@ -714,7 +718,12 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         ? getInitialFollowUp(problem, responseRule)
         : null;
     if (materialsRequest && !findProfessionals && !emergency) {
-      const fallback = getMaterialsFallbackResponse({ symptoms, userMessage });
+      const fallback = getMaterialsFallbackResponse({
+        problem,
+        symptoms,
+        userMessage,
+        history: conversationHistory,
+      });
       message = fallback.message;
       solutions = fallback.solutions;
       clarifyingQuestion = fallback.clarifyingQuestion;
@@ -728,10 +737,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         intent: requestIntent,
         diyPossible: responseRule.diyPossible || solarInstallationRequest,
         approvedSteps: solutions,
-        history: (conversation?.messages || historyValidation.data).map((entry) => ({
-          role: entry.role,
-          content: entry.content,
-        })),
+        history: conversationHistory,
         imageDataUrl,
       });
       if (personalized) {

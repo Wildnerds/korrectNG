@@ -26,13 +26,38 @@ export interface FisseAdvisorResult {
 }
 
 export function getMaterialsFallbackResponse(
-  input: Pick<FisseAdvisorInput, 'symptoms' | 'userMessage'>
+  input: Pick<FisseAdvisorInput, 'problem' | 'symptoms' | 'userMessage' | 'history'>
 ): FisseAdvisorResult {
-  const details = [input.symptoms, input.userMessage].filter(Boolean).join(' ');
+  const details = [
+    input.problem,
+    input.symptoms,
+    input.userMessage,
+    ...input.history.filter((message) => message.role === 'user').map((message) => message.content),
+  ].filter(Boolean).join(' ');
   const areaMatch = details.match(
     /\b\d[\d,]*(?:\.\d+)?\s*(?:m(?:²|2)|sqm\b|square\s+(?:metres?|meters?))/i
   );
   const area = areaMatch?.[0].replace(/\s+/g, ' ').trim();
+  const initialProblem = input.problem.trim().toLowerCase();
+  const hasFollowUpDetails = Boolean(input.symptoms || input.userMessage) ||
+    input.history.some(
+      (message) => message.role === 'user' && message.content.trim().toLowerCase() !== initialProblem
+    );
+
+  if (/\b(?:floor\s+tiles?|floor\s+tiling|tiling\s+(?:the\s+)?floor)\b/i.test(details)) {
+    const areaLabel = area ? `${area} of ` : '';
+    return {
+      message: `Great—${areaLabel}floor tiling. I can estimate the tile count once I know the tile dimensions; adhesive and grout quantities depend on each product’s coverage and the floor conditions.`,
+      solutions: [
+        area ? `Floor area noted: ${area}.` : 'Measure the floor area to estimate the quantity of tiles.',
+        'Common materials include tiles, adhesive, grout, and spacers; levelling compound depends on the existing floor.',
+        'Adhesive and grout quantities should follow the product coverage and the tile and joint specifications.',
+      ],
+      clarifyingQuestion:
+        'What tile size are you considering (for example, 60 × 60 cm), or would you like help comparing sizes?',
+      sources: [],
+    };
+  }
 
   if (area) {
     return {
@@ -48,7 +73,7 @@ export function getMaterialsFallbackResponse(
     };
   }
 
-  if (details) {
+  if (hasFollowUpDetails) {
     return {
       message: 'Thanks, that helps. I can narrow down the materials estimate once I know the exact work and material.',
       solutions: [

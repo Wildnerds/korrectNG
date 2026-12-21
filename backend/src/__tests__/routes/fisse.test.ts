@@ -267,6 +267,26 @@ describe('Fisse DIY assistance', () => {
     expect(followUp.body.data.message).not.toBe(response.body.data.message);
     expect(followUp.body.data.clarifyingQuestion).toContain('floor tiling');
     expect(followUp.body.data.solutions.join(' ')).toContain('Area noted: 450 square meter');
+
+    const projectDetails = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({
+        problem: 'I need building materials',
+        symptoms: 'the space measurement is 450 sqm; it is for floor tiling',
+        userMessage: 'it is for floor tiling',
+        history: [
+          { role: 'user', content: 'I need building materials' },
+          { role: 'assistant', content: response.body.data.message },
+          { role: 'user', content: 'the space measurement is 450 sqm' },
+          { role: 'assistant', content: followUp.body.data.message },
+        ],
+      });
+
+    expect(projectDetails.status).toBe(200);
+    expect(projectDetails.body.data.message).toContain('450 sqm of floor tiling');
+    expect(projectDetails.body.data.message).not.toContain('what the area is for');
+    expect(projectDetails.body.data.clarifyingQuestion).toContain('tile size');
+    expect(projectDetails.body.data.solutions.join(' ')).toContain('adhesive, grout, and spacers');
   });
 
   it('handles a kitchen renovation as a planning request rather than a repair problem', async () => {
