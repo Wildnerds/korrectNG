@@ -1,5 +1,26 @@
 import { Router } from 'express';
-import { User, ArtisanProfile, Review, VerificationApplication, Subscription, SearchLog, WarrantyClaim, MerchantProfile, MerchantVerificationApplication, Product, MaterialOrder, MerchantReview, WebPushSubscription, FisseConversation } from '../models';
+import {
+  User,
+  ArtisanProfile,
+  Review,
+  VerificationApplication,
+  Subscription,
+  SearchLog,
+  WarrantyClaim,
+  MerchantProfile,
+  MerchantVerificationApplication,
+  Product,
+  MaterialOrder,
+  MerchantReview,
+  WebPushSubscription,
+  FisseConversation,
+  JobContract,
+  EscrowPayment,
+  Quote,
+  Dispute,
+  MaterialsAdvanceRequest,
+  Referral,
+} from '../models';
 import { protect, authorize, AuthRequest } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 import { adminLimiter } from '../middleware/rateLimiter';
@@ -18,9 +39,18 @@ const fisseLearningReviewSchema = z.object({
 const userStatusSchema = z.object({
   isActive: z.boolean(),
 });
+const normalizePhoneDigits = (phone: string) => phone.replace(/\D/g, '');
 const userDeletionSchema = z.object({
-  confirmEmail: z.string().trim().email(),
-});
+  confirmEmail: z.string().trim().email().optional(),
+  confirmPhone: z.string().trim().optional().refine((phone) => {
+    if (phone === undefined) return true;
+    const digits = normalizePhoneDigits(phone);
+    return digits.length >= 6 && digits.length <= 15;
+  }, 'Enter a valid mobile number.'),
+}).refine(
+  (confirmation) => Boolean(confirmation.confirmEmail) !== Boolean(confirmation.confirmPhone),
+  'Confirm deletion with either the account email or mobile number.'
+);
 
 // All admin routes require admin role and rate limiting
 router.use(adminLimiter, protect, authorize('admin'));
@@ -311,9 +341,6 @@ router.delete('/users/:id', async (req: AuthRequest, res, next) => {
     if (!validation.success) {
       throw new AppError(validation.error.errors[0].message, 400);
     }
-    if (validation.data.confirmEmail.toLowerCase() !== user.email.toLowerCase()) {
-      throw new AppError('Confirmation email does not match this account.', 400);
-    }
     if (user._id.toString() === req.user!._id.toString()) {
       throw new AppError('You cannot delete your own admin account.', 400);
     }
@@ -324,15 +351,98 @@ router.delete('/users/:id', async (req: AuthRequest, res, next) => {
       throw new AppError('Cannot delete the last admin.', 400);
     }
 
-    const [bookings, materialOrders, reviews, merchantReviews, warrantyClaims, artisanProfile, merchantProfile] =
+    const [artisanProfile, merchantProfile] = await Promise.all([
+      ArtisanProfile.findOne({ user: user._id })
+        .select('_id phoneNumber totalReviews jobsCompleted totalJobsAccepted totalJobsCancelled totalJobsDisputed totalJobsOnTime')
+        .lean(),
+      MerchantProfile.findOne({ user: user._id }).select('_id phoneNumber').lean(),
+    ]);
+    const confirmedByEmail =
+      validation.data.confirmEmail?.toLowerCase() === user.email.toLowerCase();
+    const confirmationPhone = validation.data.confirmPhone
+      ? normalizePhoneDigits(validation.data.confirmPhone)
+      : undefined;
+    const storedPhoneNumbers = [
+      user.phone,
+      artisanProfile?.phoneNumber,
+      merchantProfile?.phoneNumber,
+    ].filter((phone): phone is string => Boolean(phone));
+    const confirmedByPhone = Boolean(
+      confirmationPhone &&
+      storedPhoneNumbers.some((phone) => normalizePhoneDigits(phone) === confirmationPhone)
+    );
+    if (!confirmedByEmail && !confirmedByPhone) {
+      throw new AppError(
+        validation.data.confirmPhone
+          ? 'Confirmation mobile number does not match this account.'
+          : 'Confirmation email does not match this account.',
+        400
+      );
+    }
+
+    const artisanProfileId = artisanProfile?._id;
+    const hasArtisanActivity = Boolean(
+      artisanProfile &&
+      (
+        artisanProfile.totalReviews > 0 ||
+        artisanProfile.jobsCompleted > 0 ||
+        artisanProfile.totalJobsAccepted > 0 ||
+        artisanProfile.totalJobsCancelled > 0 ||
+        artisanProfile.totalJobsDisputed > 0 ||
+        artisanProfile.totalJobsOnTime > 0
+      )
+    );
+    const [bookings, materialOrders, reviews, merchantReviews, warrantyClaims, quotes, contracts, escrows, disputes, materialAdvances, referrals, subscription, verificationApplication] =
       await Promise.all([
-        Booking.countDocuments({ $or: [{ customer: user._id }, { artisan: user._id }] }),
-        MaterialOrder.countDocuments({ $or: [{ customer: user._id }, { merchant: user._id }] }),
-        Review.countDocuments({ customer: user._id }),
+        Booking.countDocuments({
+          $or: [
+            { customer: user._id },
+            { artisan: user._id },
+            ...(artisanProfileId ? [{ artisanProfile: artisanProfileId }] : []),
+          ],
+        }),
+        MaterialOrder.countDocuments({
+          $or: [{ customer: user._id }, { merchant: user._id }, { artisan: user._id }],
+        }),
+        Review.countDocuments({
+          $or: [
+            { customer: user._id },
+            ...(artisanProfileId ? [{ artisan: artisanProfileId }] : []),
+          ],
+        }),
         MerchantReview.countDocuments({ customer: user._id }),
-        WarrantyClaim.countDocuments({ customer: user._id }),
-        ArtisanProfile.exists({ user: user._id }),
-        MerchantProfile.exists({ user: user._id }),
+        WarrantyClaim.countDocuments({
+          $or: [
+            { customer: user._id },
+            ...(artisanProfileId ? [{ artisan: artisanProfileId }] : []),
+          ],
+        }),
+        Quote.countDocuments({
+          $or: [
+            { artisan: user._id },
+            ...(artisanProfileId ? [{ artisanProfile: artisanProfileId }] : []),
+          ],
+        }),
+        JobContract.countDocuments({
+          $or: [
+            { artisan: user._id },
+            ...(artisanProfileId ? [{ artisanProfile: artisanProfileId }] : []),
+          ],
+        }),
+        EscrowPayment.countDocuments({ artisan: user._id }),
+        Dispute.countDocuments({ artisan: user._id }),
+        MaterialsAdvanceRequest.countDocuments({
+          $or: [{ artisan: user._id }, { customer: user._id }],
+        }),
+        Referral.countDocuments({
+          $or: [
+            { referrer: user._id },
+            { referred: user._id },
+            ...(artisanProfileId ? [{ referrerProfile: artisanProfileId }] : []),
+          ],
+        }),
+        artisanProfileId ? Subscription.exists({ artisan: artisanProfileId }) : null,
+        artisanProfileId ? VerificationApplication.exists({ artisan: artisanProfileId }) : null,
       ]);
     if (
       bookings > 0 ||
@@ -340,11 +450,19 @@ router.delete('/users/:id', async (req: AuthRequest, res, next) => {
       reviews > 0 ||
       merchantReviews > 0 ||
       warrantyClaims > 0 ||
-      artisanProfile ||
+      quotes > 0 ||
+      contracts > 0 ||
+      escrows > 0 ||
+      disputes > 0 ||
+      materialAdvances > 0 ||
+      referrals > 0 ||
+      subscription ||
+      verificationApplication ||
+      hasArtisanActivity ||
       merchantProfile
     ) {
       throw new AppError(
-        'This account has marketplace history or a business profile. Deactivate it instead to preserve its records.',
+        'This account has marketplace, payment, referral, or verification history. Deactivate it instead to preserve its records.',
         409
       );
     }
@@ -358,17 +476,32 @@ router.delete('/users/:id', async (req: AuthRequest, res, next) => {
     if (insightIds.length > 0) {
       await FisseLearningInsight.deleteMany({ _id: { $in: insightIds } });
     }
+    if (artisanProfileId) {
+      await Promise.all([
+        User.updateMany(
+          { bookmarkedArtisans: artisanProfileId },
+          { $pull: { bookmarkedArtisans: artisanProfileId } }
+        ),
+        ArtisanProfile.deleteOne({ _id: artisanProfileId }),
+      ]);
+    }
     await Promise.all([
       FisseConversation.deleteMany({ user: user._id }),
       WebPushSubscription.deleteMany({ user: user._id }),
     ]);
 
     await user.deleteOne();
-    log.info('Admin deleted placeholder user', {
+    log.info('Admin permanently deleted user', {
       adminId: req.user!._id.toString(),
       targetUserId: user._id.toString(),
+      artisanProfileId: artisanProfileId?.toString(),
     });
-    res.status(200).json({ success: true, message: 'User account permanently deleted.' });
+    res.status(200).json({
+      success: true,
+      message: artisanProfileId
+        ? 'Professional profile and user account permanently deleted.'
+        : 'User account permanently deleted.',
+    });
   } catch (error) {
     next(error);
   }
@@ -416,6 +549,7 @@ router.get('/artisans', async (req, res, next) => {
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 20;
     const status = req.query.status as string;
+    const phone = typeof req.query.phone === 'string' ? req.query.phone.trim() : '';
 
     const filter: any = {};
     if (status === 'verified') {
@@ -425,10 +559,22 @@ router.get('/artisans', async (req, res, next) => {
     } else if (status === 'rejected') {
       filter.verificationStatus = 'rejected';
     }
+    if (phone) {
+      const phoneDigits = phone.replace(/\D/g, '');
+      if (phoneDigits.length < 6 || phoneDigits.length > 15) {
+        throw new AppError('Enter a mobile number containing 6 to 15 digits.', 400);
+      }
+      const phonePattern = new RegExp(phoneDigits.split('').join('\\D*'));
+      const matchingUsers = await User.find({ phone: phonePattern }).select('_id').lean();
+      filter.$or = [
+        { phoneNumber: phonePattern },
+        { user: { $in: matchingUsers.map((matchingUser) => matchingUser._id) } },
+      ];
+    }
 
     const [artisans, total] = await Promise.all([
       ArtisanProfile.find(filter)
-        .populate('user', 'firstName lastName email phone')
+        .populate('user', 'firstName lastName email phone isActive')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
@@ -450,9 +596,14 @@ router.get('/artisans', async (req, res, next) => {
 // POST /api/v1/admin/artisans/:id/verify - Directly verify an artisan (bypass verification process)
 router.post('/artisans/:id/verify', async (req: AuthRequest, res, next) => {
   try {
-    const artisan = await ArtisanProfile.findById(req.params.id).populate('user', 'firstName lastName email');
+    const artisan = await ArtisanProfile.findById(req.params.id);
     if (!artisan) {
       throw new AppError('Artisan not found', 404);
+    }
+
+    const artisanUser = await User.findById(artisan.user).select('firstName lastName email isActive');
+    if (!artisanUser || artisanUser.isActive === false) {
+      throw new AppError('Cannot verify a deactivated or missing account.', 409);
     }
 
     if (artisan.verificationStatus === 'approved') {
@@ -485,12 +636,11 @@ router.post('/artisans/:id/verify', async (req: AuthRequest, res, next) => {
     await application.save();
 
     // Send email notification
-    const user = artisan.user as any;
-    if (user?.email) {
+    if (artisanUser.email) {
       try {
-        const displayName = user.firstName || 'there';
+        const displayName = artisanUser.firstName || 'there';
         const template = emailTemplates.verificationApproved(displayName, artisan.businessName);
-        await sendEmail({ to: user.email, ...template });
+        await sendEmail({ to: artisanUser.email, ...template });
       } catch (emailError) {
         console.error('Failed to send verification email:', emailError);
       }
