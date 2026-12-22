@@ -96,8 +96,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <HomepageAdsSection ads={homepageAds} />
-
       {/* How It Works */}
       <section id="how-it-works" aria-labelledby="how-it-works-title" className="relative isolate overflow-hidden bg-gradient-to-br from-[#effff5] via-[#ddf8e9] to-[#c7f4dc]">
         <div className="pointer-events-none absolute -left-32 top-20 h-80 w-80 rounded-full bg-emerald-300/30 blur-3xl" />
@@ -180,6 +178,7 @@ export default async function HomePage() {
       </section>
 
       <FeaturedProfessionalsSection artisans={featuredArtisans} />
+      <HomepageAdsSection ads={homepageAds} />
 
       {/* Shop Materials & Equipment */}
       <section className="py-12 sm:py-20">

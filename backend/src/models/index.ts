@@ -76,3 +76,7 @@ export type { IMaterialsAdvanceRequest, IMaterialItem, AdvanceRequestStatus } fr
 
 export { default as AdCampaign } from './AdCampaign';
 export type { IAdCampaign, AdCampaignStatus } from './AdCampaign';
+export { default as AdCampaignEvent } from './AdCampaignEvent';
+export type { IAdCampaignEvent, AdCampaignEventType } from './AdCampaignEvent';
+export { default as HomepageAdSettings } from './HomepageAdSettings';
+export type { IHomepageAdSettings } from './HomepageAdSettings';

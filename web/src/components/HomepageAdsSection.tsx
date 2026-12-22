@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import type { MouseEvent } from 'react';
 import Image from 'next/image';
 import { apiFetch, API_BASE_URL } from '@/lib/api';
 
@@ -13,9 +14,106 @@ export interface HomepageAd {
   buttonLabel: string;
 }
 
+const visitorIdStorageKey = 'korrectng-ad-visitor-id';
+
+function getVisitorId() {
+  const savedId = sessionStorage.getItem(visitorIdStorageKey);
+  if (savedId) return savedId;
+
+  const visitorId = crypto.randomUUID();
+  sessionStorage.setItem(visitorIdStorageKey, visitorId);
+  return visitorId;
+}
+
+function clickUrl(adId: string, visitorId?: string) {
+  const query = visitorId ? `?visitorId=${encodeURIComponent(visitorId)}` : '';
+  return `${API_BASE_URL}/ads/${encodeURIComponent(adId)}/click${query}`;
+}
+
+export function HomepageAdCard({
+  ad,
+  preview = false,
+  previewMode = 'desktop',
+  visitorId,
+}: {
+  ad: HomepageAd;
+  preview?: boolean;
+  previewMode?: 'mobile' | 'desktop';
+  visitorId?: string;
+}) {
+  const content = (
+    <>
+      <div className="relative aspect-[16/8] overflow-hidden bg-emerald-50">
+        {ad.imageUrl ? (
+          <Image
+            src={ad.imageUrl}
+            alt={ad.altText}
+            fill
+            sizes="(max-width: 768px) 100vw, 33vw"
+            unoptimized
+            className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-slate-500">
+            Ad image preview
+          </div>
+        )}
+      </div>
+      <div
+        className={`flex items-center justify-between gap-4 ${
+          preview ? (previewMode === 'mobile' ? 'p-4' : 'p-5') : 'p-4 sm:p-5'
+        }`}
+      >
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-bold text-brand-black">{ad.title || 'Ad headline'}</h3>
+          {ad.description && (
+            <p className="mt-1 line-clamp-2 text-sm text-brand-gray">{ad.description}</p>
+          )}
+        </div>
+        <span className="shrink-0 rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-white transition group-hover:bg-emerald-800">
+          {ad.buttonLabel || 'Learn more'}
+        </span>
+      </div>
+    </>
+  );
+
+  const cardClassName =
+    'group overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg';
+
+  if (preview) {
+    return <article className={cardClassName}>{content}</article>;
+  }
+
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    const activeVisitorId = visitorId || getVisitorId();
+    event.currentTarget.href = clickUrl(ad._id, activeVisitorId);
+  };
+
+  return (
+    <article data-ad-campaign-id={ad._id} className={cardClassName}>
+      <a
+        href={clickUrl(ad._id, visitorId)}
+        onClick={handleClick}
+        target="_blank"
+        rel="noopener noreferrer sponsored"
+        aria-label={`${ad.title}, sponsored promotion. Opens in a new tab.`}
+        className="block h-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
+      >
+        {content}
+      </a>
+    </article>
+  );
+}
+
 export default function HomepageAdsSection({ ads }: { ads: HomepageAd[] }) {
+  const [visitorId, setVisitorId] = useState('');
+
   useEffect(() => {
-    if (!ads.length || typeof IntersectionObserver === 'undefined') return;
+    setVisitorId(getVisitorId());
+  }, []);
+
+  useEffect(() => {
+    if (!ads.length || !visitorId || typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -32,7 +130,10 @@ export default function HomepageAdsSection({ ads }: { ads: HomepageAd[] }) {
           }
 
           sessionStorage.setItem(storageKey, 'counted');
-          void apiFetch(`/ads/${encodeURIComponent(adId)}/impression`, { method: 'POST' }).catch((error) => {
+          void apiFetch(`/ads/${encodeURIComponent(adId)}/impression`, {
+            method: 'POST',
+            body: JSON.stringify({ visitorId }),
+          }).catch((error) => {
             sessionStorage.removeItem(storageKey);
             console.error('Could not record ad impression.', error);
           });
@@ -44,7 +145,7 @@ export default function HomepageAdsSection({ ads }: { ads: HomepageAd[] }) {
 
     document.querySelectorAll<HTMLElement>('[data-ad-campaign-id]').forEach((ad) => observer.observe(ad));
     return () => observer.disconnect();
-  }, [ads]);
+  }, [ads, visitorId]);
 
   if (!ads.length) return null;
 
@@ -61,43 +162,9 @@ export default function HomepageAdsSection({ ads }: { ads: HomepageAd[] }) {
           <span className="hidden text-xs text-brand-gray sm:inline">Partner promotions</span>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          {ads.map((ad) => (
-            <article
-              key={ad._id}
-              data-ad-campaign-id={ad._id}
-              className="group overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
-            >
-              <a
-                href={`${API_BASE_URL}/ads/${encodeURIComponent(ad._id)}/click`}
-                target="_blank"
-                rel="noopener noreferrer sponsored"
-                aria-label={`${ad.title}, sponsored promotion. Opens in a new tab.`}
-                className="block h-full"
-              >
-                <div className="relative aspect-[16/8] overflow-hidden bg-emerald-50">
-                  <Image
-                    src={ad.imageUrl}
-                    alt={ad.altText}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    unoptimized
-                    className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-4 p-4 sm:p-5">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-lg font-bold text-brand-black">{ad.title}</h3>
-                    {ad.description && (
-                      <p className="mt-1 line-clamp-2 text-sm text-brand-gray">{ad.description}</p>
-                    )}
-                  </div>
-                  <span className="shrink-0 rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-white transition group-hover:bg-emerald-800">
-                    {ad.buttonLabel}
-                  </span>
-                </div>
-              </a>
-            </article>
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {ads.slice(0, 3).map((ad) => (
+            <HomepageAdCard key={ad._id} ad={ad} visitorId={visitorId} />
           ))}
         </div>
       </div>
