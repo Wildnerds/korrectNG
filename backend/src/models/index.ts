@@ -73,3 +73,6 @@ export type { IFisseLearningInsight, IFisseLearningMessage } from './FisseLearni
 
 export { MaterialsAdvanceRequest } from './MaterialsAdvanceRequest';
 export type { IMaterialsAdvanceRequest, IMaterialItem, AdvanceRequestStatus } from './MaterialsAdvanceRequest';
+
+export { default as AdCampaign } from './AdCampaign';
+export type { IAdCampaign, AdCampaignStatus } from './AdCampaign';

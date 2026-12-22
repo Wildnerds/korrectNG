@@ -108,6 +108,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               Analytics
             </Link>
             <Link
+              href="/admin/ads"
+              className="block px-4 py-2 rounded-md hover:bg-brand-light-gray transition-colors font-medium"
+            >
+              Ads & Promotions
+            </Link>
+            <Link
               href="/admin/fisse-learning"
               className="block px-4 py-2 rounded-md hover:bg-brand-light-gray transition-colors font-medium"
             >

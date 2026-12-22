@@ -1,6 +1,6 @@
 import Cookies from 'js-cookie';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
 const CSRF_COOKIE_NAME = 'csrf_token';
 const CSRF_HEADER_NAME = 'X-CSRF-Token';
 
@@ -20,7 +20,7 @@ async function getCsrfToken(): Promise<string | undefined> {
   if (!token) {
     // Fetch a new CSRF token from the server
     try {
-      const res = await fetch(`${API_BASE}/csrf-token`, {
+      const res = await fetch(`${API_BASE_URL}/csrf-token`, {
         credentials: 'include',
       });
       if (res.ok) {
@@ -74,7 +74,7 @@ export async function apiFetch<T = any>(
     }
   }
 
-  const res = await fetch(`${API_BASE}${endpoint}`, {
+  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...fetchOptions,
     headers,
     credentials: 'include',
@@ -102,7 +102,7 @@ export async function serverFetch<T = any>(
     headers.Cookie = cookieHeader;
   }
 
-  const res = await fetch(`${API_BASE}${endpoint}`, {
+  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
     headers,
     cache: 'no-store',
   });

@@ -2,16 +2,25 @@ import Link from 'next/link';
 import Image from 'next/image';
 import HomeSearchExperience from '@/components/HomeSearchExperience';
 import FeaturedProfessionalsSection from '@/components/FeaturedProfessionalsSection';
+import HomepageAdsSection from '@/components/HomepageAdsSection';
+import type { HomepageAd } from '@/components/HomepageAdsSection';
 import { serverFetch } from '@/lib/api';
 import type { ArtisanProfile } from '@korrectng/shared';
 
 export default async function HomePage() {
   let featuredArtisans: ArtisanProfile[] = [];
+  let homepageAds: HomepageAd[] = [];
   try {
     const res = await serverFetch<ArtisanProfile[]>('/artisans/featured');
     featuredArtisans = res.data || [];
   } catch {
     // Will show empty state
+  }
+  try {
+    const res = await serverFetch<HomepageAd[]>('/ads/homepage');
+    homepageAds = res.data || [];
+  } catch {
+    // Ads are optional on the homepage.
   }
 
   const processSteps = [
@@ -86,6 +95,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <HomepageAdsSection ads={homepageAds} />
 
       {/* How It Works */}
       <section id="how-it-works" aria-labelledby="how-it-works-title" className="relative isolate overflow-hidden bg-gradient-to-br from-[#effff5] via-[#ddf8e9] to-[#c7f4dc]">

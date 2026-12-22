@@ -46,6 +46,7 @@ import quotesRoutes from './routes/quotes';
 import referralRoutes from './routes/referrals';
 import materialsAdvanceRoutes from './routes/materialsAdvance';
 import fisseRoutes from './routes/fisse';
+import adsRoutes from './routes/ads';
 import { startDisputeEscalationJob } from './jobs/disputeEscalation';
 import { startAutoCertificationJob } from './jobs/autoCertification';
 import { startBookingAutoCancelJob } from './jobs/bookingAutoCancel';
@@ -136,6 +137,7 @@ app.use('/api/v1/quotes', quotesRoutes);
 app.use('/api/v1/referrals', referralRoutes);
 app.use('/api/v1/materials-advance', materialsAdvanceRoutes);
 app.use('/api/v1/fisse', fisseRoutes);
+app.use('/api/v1/ads', adsRoutes);
 
 // Health check
 app.get('/api/health', (_req, res) => {

@@ -13,6 +13,7 @@ import warrantyRoutes from '../../routes/warranty';
 import adminRoutes from '../../routes/admin';
 import uploadRoutes from '../../routes/upload';
 import bookingRoutes from '../../routes/bookings';
+import adsRoutes from '../../routes/ads';
 
 // Create a test app without database connection and server start
 export function createTestApp() {
@@ -43,6 +44,7 @@ export function createTestApp() {
   app.use('/api/v1/admin', adminRoutes);
   app.use('/api/v1/upload', uploadRoutes);
   app.use('/api/v1/bookings', bookingRoutes);
+  app.use('/api/v1/ads', adsRoutes);
 
   // Health check
   app.get('/api/health', (_req, res) => {
