@@ -2,10 +2,11 @@ import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import request from 'supertest';
-import { ArtisanProfile, Review, User } from '../../models';
+import { ArtisanProfile, MaterialOrder, MerchantProfile, Review, User } from '../../models';
 import adminRoutes from '../../routes/admin';
 import authRoutes from '../../routes/auth';
 import { errorHandler } from '../../middleware/errorHandler';
+import Booking from '../../models/Booking';
 
 const app = express();
 app.use(express.json());
@@ -172,5 +173,113 @@ describe('admin user management', () => {
     expect(response.status).toBe(409);
     expect(await User.findById(artisan._id)).not.toBeNull();
     expect(await ArtisanProfile.findById(profile._id)).not.toBeNull();
+  });
+});
+
+describe('admin analytics', () => {
+  it('ranks professionals by accepted bookings and merchants by material orders', async () => {
+    const suffix = Date.now();
+    const admin = await createUser('admin', `admin-analytics-${suffix}@test.local`);
+    const customer = await createUser('customer', `customer-analytics-${suffix}@test.local`);
+    const bookedArtisan = await createUser('artisan', `booked-artisan-${suffix}@test.local`);
+    const otherArtisan = await createUser('artisan', `other-artisan-${suffix}@test.local`);
+    const bookedProfile = await createArtisanProfile(bookedArtisan._id.toString());
+    const otherProfile = await createArtisanProfile(otherArtisan._id.toString());
+
+    await Booking.create([
+      {
+        customer: customer._id,
+        artisan: bookedArtisan._id,
+        artisanProfile: bookedProfile._id,
+        jobType: 'Tailoring',
+        description: 'Accepted booking',
+        location: 'Ibadan',
+        address: 'Test address',
+        status: 'completed',
+      },
+      {
+        customer: customer._id,
+        artisan: bookedArtisan._id,
+        artisanProfile: bookedProfile._id,
+        jobType: 'Tailoring',
+        description: 'Accepted, then cancelled booking',
+        location: 'Ibadan',
+        address: 'Test address',
+        status: 'cancelled',
+        statusHistory: [{ status: 'payment_pending', by: customer._id }],
+      },
+      {
+        customer: customer._id,
+        artisan: otherArtisan._id,
+        artisanProfile: otherProfile._id,
+        jobType: 'Tailoring',
+        description: 'Unaccepted booking',
+        location: 'Ibadan',
+        address: 'Test address',
+        status: 'pending',
+      },
+    ]);
+
+    const popularMerchantUser = await createUser('customer', `popular-merchant-${suffix}@test.local`);
+    const otherMerchantUser = await createUser('customer', `other-merchant-${suffix}@test.local`);
+    const popularMerchant = await MerchantProfile.create({
+      user: popularMerchantUser._id,
+      businessName: 'Popular Supplies',
+      slug: `popular-supplies-${suffix}`,
+      category: 'building-materials',
+      description: 'Building materials',
+      location: 'Ibadan',
+      address: 'Merchant address',
+      whatsappNumber: '08000000000',
+      phoneNumber: '08000000000',
+    });
+    const otherMerchant = await MerchantProfile.create({
+      user: otherMerchantUser._id,
+      businessName: 'Other Supplies',
+      slug: `other-supplies-${suffix}`,
+      category: 'building-materials',
+      description: 'Building materials',
+      location: 'Ibadan',
+      address: 'Merchant address',
+      whatsappNumber: '08000000000',
+      phoneNumber: '08000000000',
+    });
+
+    const createOrder = (
+      merchantUserId: string,
+      merchantProfileId: string,
+      status: 'pending' | 'cancelled' = 'pending'
+    ) => ({
+      customer: customer._id,
+      merchant: merchantUserId,
+      merchantProfile: merchantProfileId,
+      items: [],
+      subtotal: 0,
+      totalAmount: 0,
+      deliveryType: 'pickup' as const,
+      deliveryAddress: 'Pickup',
+      status,
+    });
+    await MaterialOrder.create([
+      createOrder(popularMerchantUser._id.toString(), popularMerchant._id.toString()),
+      createOrder(popularMerchantUser._id.toString(), popularMerchant._id.toString(), 'cancelled'),
+      createOrder(otherMerchantUser._id.toString(), otherMerchant._id.toString()),
+    ]);
+
+    const response = await request(app)
+      .get('/api/v1/admin/analytics')
+      .set('Authorization', `Bearer ${tokenFor(admin._id.toString())}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.topBookedProfessionals[0]).toMatchObject({
+      _id: bookedArtisan._id.toString(),
+      name: 'Test Tailor',
+      count: 2,
+    });
+    expect(response.body.data.topMerchants[0]).toMatchObject({
+      _id: popularMerchant._id.toString(),
+      name: 'Popular Supplies',
+      count: 2,
+    });
   });
 });

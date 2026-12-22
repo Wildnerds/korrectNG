@@ -41,7 +41,7 @@ const DEFAULT_MILESTONES: MilestoneTemplate[] = [
   },
 ];
 
-export const contractTemplates: Record<TradeValue, ContractTemplate> = {
+export const contractTemplates: Partial<Record<TradeValue, ContractTemplate>> = {
   mechanic: {
     trade: 'mechanic',
     defaultMilestones: [
@@ -346,7 +346,7 @@ export const contractTemplates: Record<TradeValue, ContractTemplate> = {
 };
 
 // Get template for a specific trade
-export function getContractTemplate(trade: TradeValue): ContractTemplate {
+export function getContractTemplate(trade: TradeValue): ContractTemplate | undefined {
   return contractTemplates[trade];
 }
 

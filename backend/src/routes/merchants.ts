@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { merchantProfileSchema, merchantSearchSchema, merchantBankAccountSchema } from '@korrectng/shared';
 import { slugify } from '@korrectng/shared';
-import { MerchantProfile } from '../models';
+import { MerchantProfile, User } from '../models';
 import { protect, authorize, requireVerifiedEmail, AuthRequest } from '../middleware/auth';
 import { validate, validateQuery } from '../middleware/validate';
 import { AppError } from '../middleware/errorHandler';

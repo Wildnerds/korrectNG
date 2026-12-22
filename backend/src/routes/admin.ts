@@ -673,7 +673,17 @@ router.get('/flagged-reviews', async (req, res, next) => {
 // GET /api/v1/admin/analytics
 router.get('/analytics', async (_req, res, next) => {
   try {
-    const [topTrades, topLocations, recentSearches] = await Promise.all([
+    const acceptedBookingStatuses = [
+      'accepted',
+      'payment_pending',
+      'paid',
+      'in_progress',
+      'completed',
+      'confirmed',
+      'disputed',
+      'refunded',
+    ];
+    const [topTrades, topLocations, recentSearches, bookedProfessionalCounts, merchantOrderCounts] = await Promise.all([
       SearchLog.aggregate([
         { $match: { trade: { $ne: null } } },
         { $group: { _id: '$trade', count: { $sum: 1 } } },
@@ -687,11 +697,75 @@ router.get('/analytics', async (_req, res, next) => {
         { $limit: 10 },
       ]),
       SearchLog.countDocuments(),
+      Booking.aggregate([
+        {
+          $match: {
+            artisan: { $ne: null },
+            $or: [
+              { status: { $in: acceptedBookingStatuses } },
+              { 'statusHistory.status': { $in: acceptedBookingStatuses } },
+            ],
+          },
+        },
+        { $group: { _id: '$artisan', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 10 },
+      ]),
+      MaterialOrder.aggregate([
+        { $match: { merchantProfile: { $ne: null } } },
+        { $group: { _id: '$merchantProfile', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 10 },
+      ]),
     ]);
+
+    const artisanIds = bookedProfessionalCounts.map((item) => item._id);
+    const merchantProfileIds = merchantOrderCounts.map((item) => item._id);
+    const [artisanUsers, artisanProfiles, merchantProfiles] = await Promise.all([
+      User.find({ _id: { $in: artisanIds } }).select('firstName lastName').lean(),
+      ArtisanProfile.find({ user: { $in: artisanIds } }).select('user businessName').lean(),
+      MerchantProfile.find({ _id: { $in: merchantProfileIds } }).select('businessName').lean(),
+    ]);
+
+    const artisanUserById = new Map(artisanUsers.map((user) => [user._id.toString(), user] as const));
+    const artisanProfileByUserId = new Map(
+      artisanProfiles.map((profile) => [profile.user.toString(), profile] as const)
+    );
+    const merchantProfileById = new Map(
+      merchantProfiles.map((profile) => [profile._id.toString(), profile] as const)
+    );
+    const topBookedProfessionals = bookedProfessionalCounts.map((item) => {
+      const artisanId = item._id.toString();
+      const artisanUser = artisanUserById.get(artisanId);
+      const artisanProfile = artisanProfileByUserId.get(artisanId);
+      const fullName = [artisanUser?.firstName, artisanUser?.lastName].filter(Boolean).join(' ');
+
+      return {
+        _id: artisanId,
+        name: artisanProfile?.businessName || fullName || 'Professional',
+        count: item.count,
+      };
+    });
+    const topMerchants = merchantOrderCounts.map((item) => {
+      const merchantProfileId = item._id.toString();
+      const merchantProfile = merchantProfileById.get(merchantProfileId);
+
+      return {
+        _id: merchantProfileId,
+        name: merchantProfile?.businessName || 'Merchant',
+        count: item.count,
+      };
+    });
 
     res.status(200).json({
       success: true,
-      data: { topTrades, topLocations, totalSearches: recentSearches },
+      data: {
+        topTrades,
+        topLocations,
+        totalSearches: recentSearches,
+        topBookedProfessionals,
+        topMerchants,
+      },
     });
   } catch (error) {
     next(error);

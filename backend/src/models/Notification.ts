@@ -16,7 +16,9 @@ export type NotificationType =
   | 'booking_rejected'
   | 'booking_completed'
   | 'quote_received'
+  | 'quote_revised'
   | 'quote_accepted'
+  | 'quote_rejected'
   | 'quote_declined'
   | 'payment_received'
   | 'welcome'
@@ -83,7 +85,9 @@ const notificationSchema = new Schema<INotification>(
         'booking_rejected',
         'booking_completed',
         'quote_received',
+        'quote_revised',
         'quote_accepted',
+        'quote_rejected',
         'quote_declined',
         'payment_received',
         'welcome',

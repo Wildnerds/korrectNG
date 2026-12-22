@@ -1,5 +1,5 @@
 import express from 'express';
-import { protect, authorize } from '../middleware/auth';
+import { protect, authorize, AuthRequest } from '../middleware/auth';
 import { User } from '../models/User';
 import Referral from '../models/Referral';
 import { ArtisanProfile } from '../models/ArtisanProfile';
@@ -16,7 +16,7 @@ const router = express.Router();
  * @desc    Get artisan's referral code and link
  * @access  Private (Artisan)
  */
-router.get('/my-code', protect, authorize('artisan'), async (req, res) => {
+router.get('/my-code', protect, authorize('artisan'), async (req: AuthRequest, res) => {
   try {
     const user = await User.findById(req.user!._id);
 
@@ -67,7 +67,7 @@ router.get('/my-code', protect, authorize('artisan'), async (req, res) => {
  * @desc    Get artisan's referral statistics
  * @access  Private (Artisan)
  */
-router.get('/stats', protect, authorize('artisan'), async (req, res) => {
+router.get('/stats', protect, authorize('artisan'), async (req: AuthRequest, res) => {
   try {
     const referrals = await Referral.find({ referrer: req.user!._id })
       .populate('referred', 'firstName lastName email')
@@ -122,7 +122,7 @@ router.get('/stats', protect, authorize('artisan'), async (req, res) => {
  * @desc    Get detailed earnings breakdown
  * @access  Private (Artisan)
  */
-router.get('/earnings', protect, authorize('artisan'), async (req, res) => {
+router.get('/earnings', protect, authorize('artisan'), async (req: AuthRequest, res) => {
   try {
     const referrals = await Referral.find({
       referrer: req.user!._id,
@@ -231,7 +231,7 @@ router.get('/validate/:code', async (req, res) => {
  * @desc    Apply referral code to merchant (called after merchant profile creation)
  * @access  Private (Merchant)
  */
-router.post('/apply', protect, authorize('merchant'), async (req, res) => {
+router.post('/apply', protect, authorize('merchant'), async (req: AuthRequest, res) => {
   try {
     const { referralCode } = req.body;
 

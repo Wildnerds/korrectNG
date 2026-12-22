@@ -34,6 +34,7 @@ export interface IQuote extends Document {
   // Versioning for negotiations
   version: number;
   previousVersions: IQuotePreviousVersion[];
+  createRevision(newLabourCharge: number, newMaterialsEstimate?: number, newMessage?: string): void;
 
   // Status
   status: QuoteStatus;
