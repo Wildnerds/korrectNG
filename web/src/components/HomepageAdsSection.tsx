@@ -41,6 +41,7 @@ export function HomepageAdCard({
   previewMode?: 'mobile' | 'desktop';
   visitorId?: string;
 }) {
+  const visibleTitle = ad.title.trim().toLowerCase() === 'click to view' ? '' : ad.title;
   const content = (
     <>
       <div className="relative aspect-[16/8] overflow-hidden bg-emerald-50">
@@ -65,7 +66,7 @@ export function HomepageAdCard({
         }`}
       >
         <div className="min-w-0">
-          <h3 className="truncate text-lg font-bold text-brand-black">{ad.title || 'Ad headline'}</h3>
+          {visibleTitle && <h3 className="truncate text-lg font-bold text-brand-black">{visibleTitle}</h3>}
           {ad.description && (
             <p className="mt-1 line-clamp-2 text-sm text-brand-gray">{ad.description}</p>
           )}
@@ -96,7 +97,7 @@ export function HomepageAdCard({
         onClick={handleClick}
         target="_blank"
         rel="noopener noreferrer sponsored"
-        aria-label={`${ad.title}, sponsored promotion. Opens in a new tab.`}
+        aria-label={`${visibleTitle ? `${visibleTitle}, ` : ''}Sponsored promotion. Opens in a new tab.`}
         className="block h-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
       >
         {content}
