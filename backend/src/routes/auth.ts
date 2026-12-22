@@ -88,6 +88,9 @@ router.post('/login', authLimiter, validate(loginSchema), async (req, res, next)
     if (!isMatch) {
       throw new AppError('Invalid credentials', 401);
     }
+    if (user.isActive === false) {
+      throw new AppError('This account has been deactivated.', 403);
+    }
     // Update last login timestamp
     user.lastLoginAt = new Date();
     await user.save({ validateBeforeSave: false });
@@ -124,6 +127,10 @@ router.post('/google', authLimiter, async (req, res, next) => {
     let user = await User.findOne({ email });
 
     if (user) {
+      if (user.isActive === false) {
+        throw new AppError('This account has been deactivated.', 403);
+      }
+
       // Existing user - update Google info and fill missing profile fields
       let needsSave = false;
 

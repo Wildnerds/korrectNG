@@ -37,6 +37,8 @@ export interface User extends Timestamps {
   isEmailVerified: boolean;
   isPhoneVerified: boolean;
   isProfileComplete: boolean;
+  isActive: boolean;
+  deactivatedAt?: string;
   bookmarkedArtisans: string[];
   avatar?: string;
 }

@@ -1,17 +1,25 @@
 import { Router } from 'express';
-import { User, ArtisanProfile, Review, VerificationApplication, Subscription, SearchLog, WarrantyClaim, MerchantProfile, MerchantVerificationApplication, Product, MaterialOrder } from '../models';
+import { User, ArtisanProfile, Review, VerificationApplication, Subscription, SearchLog, WarrantyClaim, MerchantProfile, MerchantVerificationApplication, Product, MaterialOrder, MerchantReview, WebPushSubscription, FisseConversation } from '../models';
 import { protect, authorize, AuthRequest } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 import { adminLimiter } from '../middleware/rateLimiter';
 import { sendEmail, emailTemplates } from '../utils/email';
 import FisseLearningInsight from '../models/FisseLearningInsight';
+import Booking from '../models/Booking';
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { log } from '../utils/logger';
 
 const router = Router();
 const fisseLearningReviewSchema = z.object({
   decision: z.enum(['approve', 'reject']),
   guidance: z.string().trim().max(1000).optional(),
+});
+const userStatusSchema = z.object({
+  isActive: z.boolean(),
+});
+const userDeletionSchema = z.object({
+  confirmEmail: z.string().trim().email(),
 });
 
 // All admin routes require admin role and rate limiting
@@ -184,6 +192,183 @@ router.get('/users', async (req, res, next) => {
         pagination: { page, limit, total, pages: Math.ceil(total / limit) },
       },
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/users/:id/status', async (req: AuthRequest, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      throw new AppError('Invalid user ID', 400);
+    }
+    const validation = userStatusSchema.safeParse(req.body);
+    if (!validation.success) {
+      throw new AppError(validation.error.errors[0].message, 400);
+    }
+
+    const user = await User.findById(req.params.id);
+    if (!user) throw new AppError('User not found', 404);
+    const { isActive } = validation.data;
+    if (user.isActive === isActive) {
+      return res.status(200).json({ success: true, data: { isActive } });
+    }
+
+    if (!isActive) {
+      if (user._id.toString() === req.user!._id.toString()) {
+        throw new AppError('You cannot deactivate your own admin account.', 400);
+      }
+      if (
+        user.role === 'admin' &&
+        await User.countDocuments({
+          role: 'admin',
+          $or: [{ isActive: true }, { isActive: { $exists: false } }],
+        }) <= 1
+      ) {
+        throw new AppError('Cannot deactivate the last active admin.', 400);
+      }
+
+      const artisanProfile = await ArtisanProfile.findOne({ user: user._id }).select('_id').lean();
+      const [activeBookings, pendingPayouts, activeMaterialOrders] = await Promise.all([
+        Booking.countDocuments({
+          $or: [
+            { customer: user._id },
+            { artisan: user._id },
+            ...(artisanProfile ? [{ artisanProfile: artisanProfile._id }] : []),
+          ],
+          status: { $in: ['pending', 'open', 'quoted', 'accepted', 'payment_pending', 'paid', 'in_progress', 'disputed'] },
+        }),
+        Booking.countDocuments({
+          $or: [
+            { artisan: user._id },
+            ...(artisanProfile ? [{ artisanProfile: artisanProfile._id }] : []),
+          ],
+          status: 'confirmed',
+          paymentStatus: { $ne: 'released' },
+        }),
+        MaterialOrder.countDocuments({
+          $or: [{ customer: user._id }, { merchant: user._id }],
+          status: { $nin: ['completed', 'cancelled', 'refunded'] },
+        }),
+      ]);
+      if (activeBookings > 0 || pendingPayouts > 0 || activeMaterialOrders > 0) {
+        throw new AppError(
+          'This account has active bookings, pending payouts, or open material orders. Resolve them before deactivation.',
+          409
+        );
+      }
+
+      user.isActive = false;
+      user.deactivatedAt = new Date();
+      user.deactivationReason = 'Deactivated by administrator';
+      user.deactivationSource = 'admin';
+      await user.save();
+
+      const merchantProfile = await MerchantProfile.findOne({ user: user._id }).select('_id').lean();
+      const hideListings = [
+        ArtisanProfile.updateOne({ user: user._id }, { $set: { isPublished: false } }),
+        ...(merchantProfile
+          ? [
+              MerchantProfile.updateOne({ _id: merchantProfile._id }, { $set: { isPublished: false } }),
+              Product.updateMany({ merchant: merchantProfile._id }, { $set: { isActive: false } }),
+            ]
+          : []),
+      ];
+      await Promise.all(hideListings);
+    } else {
+      user.isActive = true;
+      user.deactivatedAt = undefined;
+      user.deactivationReason = undefined;
+      user.deactivationSource = undefined;
+      await user.save();
+    }
+
+    log.info(isActive ? 'Admin reactivated user' : 'Admin deactivated user', {
+      adminId: req.user!._id.toString(),
+      targetUserId: user._id.toString(),
+    });
+    res.status(200).json({
+      success: true,
+      data: { isActive },
+      message: isActive
+        ? 'Account reactivated. Any listings remain unpublished until reviewed and republished.'
+        : 'Account deactivated and its listings hidden.',
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/users/:id', async (req: AuthRequest, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      throw new AppError('Invalid user ID', 400);
+    }
+
+    const user = await User.findById(req.params.id);
+    if (!user) throw new AppError('User not found', 404);
+    const validation = userDeletionSchema.safeParse(req.body);
+    if (!validation.success) {
+      throw new AppError(validation.error.errors[0].message, 400);
+    }
+    if (validation.data.confirmEmail.toLowerCase() !== user.email.toLowerCase()) {
+      throw new AppError('Confirmation email does not match this account.', 400);
+    }
+    if (user._id.toString() === req.user!._id.toString()) {
+      throw new AppError('You cannot delete your own admin account.', 400);
+    }
+    if (
+      user.role === 'admin' &&
+      await User.countDocuments({ role: 'admin' }) <= 1
+    ) {
+      throw new AppError('Cannot delete the last admin.', 400);
+    }
+
+    const [bookings, materialOrders, reviews, merchantReviews, warrantyClaims, artisanProfile, merchantProfile] =
+      await Promise.all([
+        Booking.countDocuments({ $or: [{ customer: user._id }, { artisan: user._id }] }),
+        MaterialOrder.countDocuments({ $or: [{ customer: user._id }, { merchant: user._id }] }),
+        Review.countDocuments({ customer: user._id }),
+        MerchantReview.countDocuments({ customer: user._id }),
+        WarrantyClaim.countDocuments({ customer: user._id }),
+        ArtisanProfile.exists({ user: user._id }),
+        MerchantProfile.exists({ user: user._id }),
+      ]);
+    if (
+      bookings > 0 ||
+      materialOrders > 0 ||
+      reviews > 0 ||
+      merchantReviews > 0 ||
+      warrantyClaims > 0 ||
+      artisanProfile ||
+      merchantProfile
+    ) {
+      throw new AppError(
+        'This account has marketplace history or a business profile. Deactivate it instead to preserve its records.',
+        409
+      );
+    }
+
+    const conversations = await FisseConversation.find({ user: user._id })
+      .select('learningInsightId')
+      .lean();
+    const insightIds = conversations
+      .map((conversation) => conversation.learningInsightId)
+      .filter((insightId): insightId is NonNullable<typeof insightId> => Boolean(insightId));
+    if (insightIds.length > 0) {
+      await FisseLearningInsight.deleteMany({ _id: { $in: insightIds } });
+    }
+    await Promise.all([
+      FisseConversation.deleteMany({ user: user._id }),
+      WebPushSubscription.deleteMany({ user: user._id }),
+    ]);
+
+    await user.deleteOne();
+    log.info('Admin deleted placeholder user', {
+      adminId: req.user!._id.toString(),
+      targetUserId: user._id.toString(),
+    });
+    res.status(200).json({ success: true, message: 'User account permanently deleted.' });
   } catch (error) {
     next(error);
   }

@@ -15,7 +15,12 @@ export function optionalProtect(req: AuthRequest, res: Response, next: NextFunct
   return protect(req, res, next);
 }
 
-export async function protect(req: AuthRequest, res: Response, next: NextFunction) {
+async function authenticate(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+  allowDeactivated: boolean
+) {
   let token: string | undefined;
   let isFromCookie = false;
 
@@ -36,6 +41,13 @@ export async function protect(req: AuthRequest, res: Response, next: NextFunctio
     const user = await User.findById(decoded.id);
     if (!user) {
       return res.status(401).json({ success: false, error: 'User not found' });
+    }
+    if (user.isActive === false && !allowDeactivated) {
+      return res.status(403).json({
+        success: false,
+        error: 'This account has been deactivated.',
+        code: 'ACCOUNT_DEACTIVATED',
+      });
     }
     req.user = user;
 
@@ -61,6 +73,14 @@ export async function protect(req: AuthRequest, res: Response, next: NextFunctio
   } catch {
     return res.status(401).json({ success: false, error: 'Not authorized' });
   }
+}
+
+export function protect(req: AuthRequest, res: Response, next: NextFunction) {
+  return authenticate(req, res, next, false);
+}
+
+export function protectAllowDeactivated(req: AuthRequest, res: Response, next: NextFunction) {
+  return authenticate(req, res, next, true);
 }
 
 export function authorize(...roles: string[]) {

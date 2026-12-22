@@ -10,6 +10,7 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [roleFilter, setRoleFilter] = useState('');
   const [changingRole, setChangingRole] = useState<string | null>(null);
+  const [managingUserId, setManagingUserId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   async function fetchUsers() {
@@ -19,8 +20,11 @@ export default function UsersPage() {
       const url = roleFilter ? `/admin/users?role=${roleFilter}` : '/admin/users';
       const res = await apiFetch<{ data: User[] }>(url, { token });
       setUsers(res.data?.data || []);
-    } catch {
-      // Handle error
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to load users',
+      });
     } finally {
       setLoading(false);
     }
@@ -59,6 +63,66 @@ export default function UsersPage() {
       setMessage({ type: 'error', text: err.message || 'Failed to change role' });
     } finally {
       setChangingRole(null);
+    }
+  };
+
+  const handleStatusChange = async (user: User) => {
+    const isActive = !user.isActive;
+    const action = isActive ? 'reactivate' : 'deactivate';
+    if (!confirm(`Are you sure you want to ${action} ${user.email}?`)) return;
+
+    setManagingUserId(user._id);
+    setMessage(null);
+    try {
+      await apiFetch(`/admin/users/${user._id}/status`, {
+        method: 'PATCH',
+        token: Cookies.get('token'),
+        body: JSON.stringify({ isActive }),
+      });
+      setUsers(current => current.map(item =>
+        item._id === user._id ? { ...item, isActive } : item
+      ));
+      setMessage({
+        type: 'success',
+        text: isActive
+          ? 'Account reactivated. Its listings remain unpublished.'
+          : 'Account deactivated and its listings hidden.',
+      });
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : `Failed to ${action} account`,
+      });
+    } finally {
+      setManagingUserId(null);
+    }
+  };
+
+  const handleDelete = async (user: User) => {
+    if (!confirm(`Permanently delete ${user.email}? This cannot be undone.`)) return;
+    const confirmEmail = prompt(`Type ${user.email} to confirm permanent deletion.`);
+    if (confirmEmail !== user.email) {
+      setMessage({ type: 'error', text: 'Email confirmation did not match; the account was not deleted.' });
+      return;
+    }
+
+    setManagingUserId(user._id);
+    setMessage(null);
+    try {
+      await apiFetch(`/admin/users/${user._id}`, {
+        method: 'DELETE',
+        token: Cookies.get('token'),
+        body: JSON.stringify({ confirmEmail }),
+      });
+      setUsers(current => current.filter(item => item._id !== user._id));
+      setMessage({ type: 'success', text: 'User account permanently deleted.' });
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to delete account',
+      });
+    } finally {
+      setManagingUserId(null);
     }
   };
 
@@ -107,6 +171,7 @@ export default function UsersPage() {
                 <th className="text-left px-6 py-3 text-sm font-semibold">Email</th>
                 <th className="text-left px-6 py-3 text-sm font-semibold">Phone</th>
                 <th className="text-left px-6 py-3 text-sm font-semibold">Role</th>
+                <th className="text-left px-6 py-3 text-sm font-semibold">Status</th>
                 <th className="text-left px-6 py-3 text-sm font-semibold">Verified</th>
                 <th className="text-left px-6 py-3 text-sm font-semibold">Actions</th>
               </tr>
@@ -135,6 +200,15 @@ export default function UsersPage() {
                     </span>
                   </td>
                   <td className="px-6 py-4">
+                    <span className={`px-2 py-1 rounded text-xs font-medium ${
+                      user.isActive
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-gray-100 text-gray-700'
+                    }`}>
+                      {user.isActive ? 'Active' : 'Deactivated'}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
                     {user.isEmailVerified ? (
                       <span className="text-green-600">Yes</span>
                     ) : (
@@ -145,7 +219,7 @@ export default function UsersPage() {
                     <select
                       value={user.role}
                       onChange={(e) => handleRoleChange(user._id, e.target.value)}
-                      disabled={changingRole === user._id}
+                      disabled={changingRole === user._id || managingUserId === user._id}
                       className="px-3 py-1.5 border border-gray-200 rounded-md text-sm focus:outline-none focus:border-brand-green disabled:opacity-50"
                     >
                       <option value="customer">Customer</option>
@@ -156,6 +230,24 @@ export default function UsersPage() {
                     {changingRole === user._id && (
                       <span className="ml-2 text-xs text-brand-gray">Saving...</span>
                     )}
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      <button
+                        type="button"
+                        onClick={() => handleStatusChange(user)}
+                        disabled={managingUserId === user._id || changingRole === user._id}
+                        className="text-sm text-brand-green hover:underline disabled:opacity-50"
+                      >
+                        {managingUserId === user._id ? 'Working...' : user.isActive ? 'Deactivate' : 'Reactivate'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(user)}
+                        disabled={managingUserId === user._id || changingRole === user._id}
+                        className="text-sm text-red-600 hover:underline disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

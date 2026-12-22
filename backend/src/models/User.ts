@@ -36,6 +36,7 @@ export interface IUser extends Document {
   isActive: boolean;
   deactivatedAt?: Date;
   deactivationReason?: string;
+  deactivationSource?: 'user' | 'admin';
   // Referral system (for artisans)
   referralCode?: string;
   referralStats?: {
@@ -103,6 +104,7 @@ const userSchema = new Schema<IUser>(
     isActive: { type: Boolean, default: true },
     deactivatedAt: Date,
     deactivationReason: String,
+    deactivationSource: { type: String, enum: ['user', 'admin'] },
     // Referral system (for artisans)
     referralCode: {
       type: String,

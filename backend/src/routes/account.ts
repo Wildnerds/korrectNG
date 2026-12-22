@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { auth, AuthRequest } from '../middleware/auth';
+import { auth, AuthRequest, protectAllowDeactivated } from '../middleware/auth';
 import { User } from '../models/User';
 import { ArtisanProfile } from '../models/ArtisanProfile';
 import Booking from '../models/Booking';
@@ -370,6 +370,7 @@ router.post('/deactivate', auth, async (req: AuthRequest, res: Response) => {
     user.isActive = false;
     user.deactivatedAt = new Date();
     user.deactivationReason = reason || 'User requested deactivation';
+    user.deactivationSource = 'user';
     await user.save();
 
     // If artisan, hide their profile
@@ -409,7 +410,7 @@ router.post('/deactivate', auth, async (req: AuthRequest, res: Response) => {
  * @desc    Reactivate a deactivated account
  * @access  Private
  */
-router.post('/reactivate', auth, async (req: AuthRequest, res: Response) => {
+router.post('/reactivate', protectAllowDeactivated, async (req: AuthRequest, res: Response) => {
   try {
     const user = await User.findById(req.user!._id);
     if (!user) {
@@ -422,10 +423,17 @@ router.post('/reactivate', auth, async (req: AuthRequest, res: Response) => {
         message: 'Account is already active',
       });
     }
+    if (user.deactivationSource === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Please contact an administrator to reactivate this account.',
+      });
+    }
 
     user.isActive = true;
     user.deactivatedAt = undefined;
     user.deactivationReason = undefined;
+    user.deactivationSource = undefined;
     await user.save();
 
     // If artisan, reactivate their profile
