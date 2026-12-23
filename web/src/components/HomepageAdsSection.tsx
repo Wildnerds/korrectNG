@@ -46,14 +46,23 @@ export function HomepageAdCard({
     <>
       <div className="relative aspect-[16/8] overflow-hidden bg-emerald-50">
         {ad.imageUrl ? (
-          <Image
-            src={ad.imageUrl}
-            alt={ad.altText}
-            fill
-            sizes="(max-width: 768px) 100vw, 33vw"
-            unoptimized
-            className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-          />
+          preview ? (
+            <div
+              role="img"
+              aria-label={ad.altText}
+              className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-[1.03]"
+              style={{ backgroundImage: `url("${ad.imageUrl}")` }}
+            />
+          ) : (
+            <Image
+              src={ad.imageUrl}
+              alt={ad.altText}
+              fill
+              sizes="(max-width: 768px) 100vw, 33vw"
+              unoptimized
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          )
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-slate-500">
             Ad image preview

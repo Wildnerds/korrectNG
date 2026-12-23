@@ -530,8 +530,12 @@ export default function AdminAdsPage() {
             <span className="mb-1.5 block text-sm font-semibold text-slate-700">Ad image</span>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               {previewImageUrl ? (
-                <div className="relative aspect-[16/8] w-full overflow-hidden rounded-xl bg-slate-100 sm:w-64">
-                  <Image src={previewImageUrl} alt={form.altText || 'Ad image preview'} fill unoptimized className="object-cover" />
+                <div
+                  role="img"
+                  aria-label={form.altText || 'Ad image preview'}
+                  className="relative aspect-[16/8] w-full overflow-hidden rounded-xl bg-cover bg-center bg-slate-100 sm:w-64"
+                  style={{ backgroundImage: `url("${previewImageUrl}")` }}
+                >
                   {uploading && (
                     <span className="absolute bottom-2 right-2 rounded-full bg-slate-900/75 px-2.5 py-1 text-xs font-semibold text-white">
                       Uploading…
