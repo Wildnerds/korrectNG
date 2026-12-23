@@ -35,27 +35,34 @@ export default async function HomePage() {
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#f5fff8] via-white to-[#e9f8ef] text-brand-black">
         <div className="pointer-events-none absolute -right-28 -top-40 h-[30rem] w-[30rem] rounded-full bg-emerald-100/80 blur-3xl" />
-        <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-12 lg:px-8 lg:pt-14">
-          <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_.9fr] lg:gap-12">
+        <div className="relative mx-auto max-w-7xl px-4 pb-4 pt-5 sm:px-6 sm:pb-6 sm:pt-8 lg:px-8 lg:pt-8">
+          <div className="grid items-center gap-4 lg:grid-cols-[1.1fr_.9fr] lg:gap-8">
             <div className="relative z-10">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3.5 py-2 text-sm font-semibold text-brand-green shadow-sm">
+              <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-xs font-semibold text-brand-green shadow-sm sm:mb-3 sm:text-sm">
                 <span className="text-brand-orange" aria-hidden="true">✦</span>
+                <Image
+                  src="/images/fisse-mascot.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="h-7 w-7 rounded-full object-cover md:hidden"
+                />
                 Meet Fisse, your AI home-services guide
               </div>
-              <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.04] tracking-tight text-brand-black sm:text-5xl lg:text-6xl">
+              <h1 className="max-w-3xl text-3xl font-extrabold leading-[1.04] tracking-tight text-brand-black sm:text-4xl lg:text-5xl">
                 Ask Fisse.
-                <span className="mt-1 block text-brand-green">Find the right professional.</span>
+                <span className="block text-brand-green">Find the right professional.</span>
               </h1>
-              <p className="mt-5 max-w-2xl text-base leading-7 text-slate-700 sm:text-lg sm:leading-8">
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
                 Describe what you need. Get practical guidance, compare trusted professionals, and book with confidence.
               </p>
-              <div className="mt-6 flex flex-wrap gap-2.5 text-sm font-semibold text-slate-800 sm:gap-3">
+              <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-800 sm:gap-2.5 sm:text-sm">
                 {[
                   { icon: '✓', label: 'Verified professionals' },
                   { icon: '✦', label: 'Helpful AI recommendations' },
                   { icon: '◆', label: 'Secure payments' },
                 ].map((benefit) => (
-                  <span key={benefit.label} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-emerald-100 bg-white/90 px-3 py-2 shadow-sm">
+                  <span key={benefit.label} className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-emerald-100 bg-white/90 px-2.5 py-1.5 shadow-sm sm:min-h-9 sm:gap-2 sm:px-3">
                     <span className="text-brand-green" aria-hidden="true">{benefit.icon}</span>
                     {benefit.label}
                   </span>
@@ -63,9 +70,9 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="relative mx-auto w-full max-w-[360px] sm:max-w-[410px]">
-              <div className="absolute inset-5 rounded-full bg-emerald-200/60 blur-3xl" aria-hidden="true" />
-              <div className="relative overflow-hidden rounded-[2rem] border border-emerald-100 bg-brand-green shadow-xl shadow-emerald-950/10 sm:rounded-[2.25rem]">
+            <div className="relative mx-auto hidden w-full max-w-[220px] md:block lg:max-w-[280px]">
+              <div className="absolute inset-4 rounded-full bg-emerald-200/60 blur-3xl" aria-hidden="true" />
+              <div className="relative overflow-hidden rounded-[1.75rem] border border-emerald-100 bg-brand-green shadow-xl shadow-emerald-950/10">
                 <Image
                   src="/images/fisse-mascot.png"
                   alt="Fisse, KorrectNG's friendly AI assistant"
@@ -75,21 +82,21 @@ export default async function HomePage() {
                   className="h-auto w-full object-cover"
                 />
               </div>
-              <div className="absolute bottom-4 left-3 rounded-2xl border border-white/80 bg-white px-4 py-3 text-sm text-slate-800 shadow-lg sm:bottom-6 sm:left-[-1rem] sm:text-base">
+              <div className="absolute bottom-3 left-2 rounded-xl border border-white/80 bg-white px-3 py-2 text-xs text-slate-800 shadow-lg lg:-left-3">
                 <span className="block font-bold text-brand-green">Hi, I&apos;m Fisse! 👋</span>
-                <span className="mt-0.5 block">What can I help you fix today?</span>
+                <span className="mt-0.5 block">What can I help fix?</span>
               </div>
             </div>
           </div>
 
-          <div className="relative z-10 mx-auto mt-8 max-w-6xl sm:mt-10">
+          <div className="relative z-10 mx-auto mt-4 max-w-6xl sm:mt-5">
             <HomeSearchExperience />
           </div>
         </div>
       </section>
 
       {/* Trust Badges */}
-      <section className="bg-white px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <section className="bg-white px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3 rounded-3xl border border-slate-100 bg-white p-4 shadow-lg shadow-emerald-950/5 sm:gap-4 sm:p-5 md:grid-cols-4 md:rounded-full md:px-7">
           {[
             { icon: '✓', title: 'Verified profiles', text: 'Know who you are hiring' },

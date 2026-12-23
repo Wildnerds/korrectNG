@@ -648,7 +648,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
         </div>
       )}
 
-      <div className={`${dense ? 'max-h-[360px] px-0 py-2' : compact ? 'max-h-[520px] px-5 py-5' : 'max-h-[560px] px-5 py-5'} overflow-y-auto`}>
+      <div className={`${dense ? 'max-h-[360px] px-0 py-1' : compact ? 'max-h-[520px] px-5 py-5' : 'max-h-[560px] px-5 py-5'} overflow-y-auto`}>
         {dense && (
           <div className="mb-2 flex items-center justify-end gap-2">
             {user && (
@@ -761,7 +761,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
 
             {step === 'problem' && dense && (
               <>
-                <div className="mb-2">{renderImagePicker()}</div>
+                <div className="mb-1">{renderImagePicker()}</div>
                 <form onSubmit={submitProblemForm} className="flex items-center gap-2 rounded-full border border-gray-200 bg-white p-1.5 focus-within:border-brand-green">
                   <span className="pl-2 text-xl text-brand-green" aria-hidden="true">✦</span>
                   <input ref={inputRef} value={problem} onClick={() => setHasStartedChat(true)} onChange={(event) => { setProblem(event.target.value); setHasStartedChat(true); }} placeholder="Describe a repair or project..." className="min-w-0 flex-1 bg-transparent px-1 text-sm text-brand-black outline-none placeholder:text-gray-500" maxLength={500} />
@@ -769,11 +769,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-7-7 7 7-7 7" /></svg>
                   </button>
                 </form>
-                <div className="mt-3">
-                  <p className="mb-2 text-xs font-semibold text-slate-500">Try asking about</p>
-                  <div className="flex flex-wrap gap-2">
+                <div className="mt-2">
+                  <p className="mb-1.5 text-[11px] font-semibold text-slate-500 sm:text-xs">Try asking about</p>
+                  <div className="flex flex-wrap gap-1.5">
                     {QUICK_PROBLEMS.map((item) => (
-                      <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="min-h-10 rounded-full border border-emerald-100 bg-white px-3.5 py-2 text-xs font-semibold text-brand-green transition hover:border-brand-green/40 hover:bg-emerald-50 disabled:opacity-50 sm:text-sm">
+                      <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="min-h-9 rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-green transition hover:border-brand-green/40 hover:bg-emerald-50 disabled:opacity-50 sm:text-xs">
                         {item}
                       </button>
                     ))}
