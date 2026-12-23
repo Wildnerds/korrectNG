@@ -769,11 +769,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-7-7 7 7-7 7" /></svg>
                   </button>
                 </form>
-                <div className="mt-2 flex min-w-0 items-center gap-2">
-                  <span className="shrink-0 text-[11px] font-semibold text-brand-green">Popular:</span>
-                  <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1">
+                <div className="mt-3">
+                  <p className="mb-2 text-xs font-semibold text-slate-500">Try asking about</p>
+                  <div className="flex flex-wrap gap-2">
                     {QUICK_PROBLEMS.map((item) => (
-                      <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="shrink-0 whitespace-nowrap rounded-full border border-brand-green/20 bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-green hover:bg-brand-green/5 disabled:opacity-50">
+                      <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="min-h-10 rounded-full border border-emerald-100 bg-white px-3.5 py-2 text-xs font-semibold text-brand-green transition hover:border-brand-green/40 hover:bg-emerald-50 disabled:opacity-50 sm:text-sm">
                         {item}
                       </button>
                     ))}

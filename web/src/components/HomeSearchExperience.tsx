@@ -21,7 +21,7 @@ export default function HomeSearchExperience() {
 
   return (
     <section id="fisse" aria-label="Find help with Fisse or search professionals" className="mx-auto w-full max-w-6xl">
-      <div className="relative rounded-2xl border border-emerald-100 bg-white shadow-[0_22px_55px_-25px_rgba(0,80,45,0.35)] sm:rounded-3xl">
+      <div className="relative rounded-2xl border border-emerald-100 bg-white shadow-[0_20px_50px_-24px_rgba(0,80,45,0.32)] sm:rounded-3xl">
         <div role="group" aria-label="Find help" className="grid grid-cols-3 gap-1 rounded-t-2xl border-b border-gray-100 bg-white p-2 sm:gap-2 sm:px-4 sm:py-3 sm:rounded-t-3xl">
           <button
             type="button"

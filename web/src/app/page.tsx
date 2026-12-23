@@ -33,67 +33,64 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#f7fff9] via-white to-[#e4f8ec] text-brand-black">
-        <div className="pointer-events-none absolute -left-36 top-24 h-72 w-72 rounded-full bg-emerald-200/50 blur-3xl" />
-        <div className="pointer-events-none absolute -right-24 -top-28 h-[34rem] w-[34rem] rounded-full bg-green-200/50 blur-3xl" />
-        <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-10 sm:px-6 sm:pb-10 sm:pt-14 lg:px-8 lg:pb-0 lg:pt-12">
-          <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_.9fr] lg:gap-10">
+      <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#f5fff8] via-white to-[#e9f8ef] text-brand-black">
+        <div className="pointer-events-none absolute -right-28 -top-40 h-[30rem] w-[30rem] rounded-full bg-emerald-100/80 blur-3xl" />
+        <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-12 lg:px-8 lg:pt-14">
+          <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_.9fr] lg:gap-12">
             <div className="relative z-10">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white/90 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-brand-green shadow-sm sm:text-sm">
-                <span className="text-base text-brand-orange" aria-hidden="true">✦</span>
-                Your trusted home services marketplace
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3.5 py-2 text-sm font-semibold text-brand-green shadow-sm">
+                <span className="text-brand-orange" aria-hidden="true">✦</span>
+                Meet Fisse, your AI home-services guide
               </div>
-              <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.02] tracking-tight text-brand-black sm:text-5xl lg:text-6xl xl:text-7xl">
+              <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.04] tracking-tight text-brand-black sm:text-5xl lg:text-6xl">
                 Ask Fisse.
-                <span className="mt-1 block text-brand-green">Find the Right Professional.</span>
+                <span className="mt-1 block text-brand-green">Find the right professional.</span>
               </h1>
               <p className="mt-5 max-w-2xl text-base leading-7 text-slate-700 sm:text-lg sm:leading-8">
-                Get smart recommendations, compare quotes, and book trusted professionals — all in one place.
+                Describe what you need. Get practical guidance, compare trusted professionals, and book with confidence.
               </p>
-              <div className="mt-6 flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-slate-800">
-                <span className="inline-flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-brand-green" aria-hidden="true">✓</span>
-                  Verified professionals
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-lg text-brand-orange" aria-hidden="true">⚡</span>
-                  Smart recommendations
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-lg text-brand-green" aria-hidden="true">◆</span>
-                  Secure payments
-                </span>
+              <div className="mt-6 flex flex-wrap gap-2.5 text-sm font-semibold text-slate-800 sm:gap-3">
+                {[
+                  { icon: '✓', label: 'Verified professionals' },
+                  { icon: '✦', label: 'Helpful AI recommendations' },
+                  { icon: '◆', label: 'Secure payments' },
+                ].map((benefit) => (
+                  <span key={benefit.label} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-emerald-100 bg-white/90 px-3 py-2 shadow-sm">
+                    <span className="text-brand-green" aria-hidden="true">{benefit.icon}</span>
+                    {benefit.label}
+                  </span>
+                ))}
               </div>
             </div>
 
-            <div className="relative mx-auto w-full max-w-[430px] lg:max-w-[500px]">
-              <div className="absolute inset-4 rounded-full bg-emerald-300/50 blur-3xl" aria-hidden="true" />
-              <div className="relative overflow-hidden rounded-[2rem] border border-white/80 bg-brand-green shadow-2xl shadow-emerald-900/20 sm:rounded-[2.5rem]">
+            <div className="relative mx-auto w-full max-w-[360px] sm:max-w-[410px]">
+              <div className="absolute inset-5 rounded-full bg-emerald-200/60 blur-3xl" aria-hidden="true" />
+              <div className="relative overflow-hidden rounded-[2rem] border border-emerald-100 bg-brand-green shadow-xl shadow-emerald-950/10 sm:rounded-[2.25rem]">
                 <Image
                   src="/images/fisse-mascot.png"
-                  alt="Fisse, KorrectNG's AI assistant, ready to help you find a professional"
+                  alt="Fisse, KorrectNG's friendly AI assistant"
                   width={1312}
                   height={1199}
                   priority
                   className="h-auto w-full object-cover"
                 />
               </div>
-              <div className="absolute left-2 top-5 max-w-[190px] rounded-2xl border border-emerald-50 bg-white/95 px-4 py-3 text-sm font-medium leading-5 text-slate-800 shadow-xl sm:-left-5 sm:top-10 sm:max-w-[225px] sm:px-5 sm:py-4 sm:text-base">
-                Hi, I&apos;m <span className="font-bold text-brand-green">Fisse!</span> 👋
-                <span className="mt-1 block">How can I help you today?</span>
+              <div className="absolute bottom-4 left-3 rounded-2xl border border-white/80 bg-white px-4 py-3 text-sm text-slate-800 shadow-lg sm:bottom-6 sm:left-[-1rem] sm:text-base">
+                <span className="block font-bold text-brand-green">Hi, I&apos;m Fisse! 👋</span>
+                <span className="mt-0.5 block">What can I help you fix today?</span>
               </div>
             </div>
           </div>
 
-          <div className="relative z-10 mx-auto mt-8 max-w-6xl lg:-mt-14 lg:translate-y-8">
+          <div className="relative z-10 mx-auto mt-8 max-w-6xl sm:mt-10">
             <HomeSearchExperience />
           </div>
         </div>
       </section>
 
       {/* Trust Badges */}
-      <section className="bg-gradient-to-b from-emerald-50 to-white px-4 pb-8 pt-10 sm:px-6 sm:pb-10 sm:pt-14 lg:px-8">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3 rounded-[2rem] border border-emerald-50 bg-white/95 p-4 shadow-xl shadow-emerald-950/5 sm:gap-4 sm:p-5 md:grid-cols-4 md:rounded-full md:px-7">
+      <section className="bg-white px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3 rounded-3xl border border-slate-100 bg-white p-4 shadow-lg shadow-emerald-950/5 sm:gap-4 sm:p-5 md:grid-cols-4 md:rounded-full md:px-7">
           {[
             { icon: '✓', title: 'Verified profiles', text: 'Know who you are hiring' },
             { icon: '★', title: 'Real customer reviews', text: 'Compare past experiences' },
@@ -101,9 +98,7 @@ export default async function HomePage() {
             { icon: '⌖', title: 'Local professionals', text: 'Find help in your area' },
           ].map((item) => (
             <div key={item.title} className="flex min-w-0 items-center gap-3 px-1 sm:px-3 md:border-r md:border-slate-200 md:px-4 last:border-r-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-xl font-bold text-brand-green sm:h-12 sm:w-12 sm:text-2xl" aria-hidden="true">
-                {item.icon}
-              </span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-xl font-bold text-brand-green sm:h-12 sm:w-12 sm:text-2xl" aria-hidden="true">{item.icon}</span>
               <div className="min-w-0">
                 <h2 className="text-xs font-bold text-brand-black sm:text-sm">{item.title}</h2>
                 <p className="mt-1 text-[11px] leading-4 text-brand-gray sm:text-xs">{item.text}</p>

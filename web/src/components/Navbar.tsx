@@ -71,23 +71,26 @@ export default function Navbar() {
             </span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-8">
-            <Link href="/#how-it-works" className="text-brand-black hover:text-brand-green font-medium">
+          <div className="hidden lg:flex items-center gap-4 xl:gap-6">
+            <Link href="/" className="text-sm text-brand-green font-semibold">
+              Home
+            </Link>
+            <Link href="/#how-it-works" className="text-sm text-brand-black hover:text-brand-green font-medium">
               How It Works
             </Link>
-            <Link href="/search" className="text-brand-black hover:text-brand-green font-medium">
+            <Link href="/search" className="text-sm text-brand-black hover:text-brand-green font-medium">
               Find Professionals
             </Link>
-            <Link href="/shop" className="text-brand-black hover:text-brand-green font-medium">
+            <Link href="/shop" className="text-sm text-brand-black hover:text-brand-green font-medium">
               Shop Materials
             </Link>
-            <Link href="/#fisse" className="inline-flex items-center gap-2 text-brand-black hover:text-brand-green font-medium">
+            <Link href="/#fisse" className="inline-flex items-center gap-2 text-sm text-brand-black hover:text-brand-green font-medium">
               Ask Fisse
               <span className="rounded-full bg-brand-green px-2 py-0.5 text-xs font-bold text-white">AI</span>
             </Link>
           </div>
 
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden lg:flex items-center gap-4">
             {user ? (
               <>
                 <span className="text-brand-gray">
@@ -140,7 +143,7 @@ export default function Navbar() {
 
           {/* Mobile menu button */}
           <button
-            className="md:hidden p-3 -mr-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="lg:hidden p-3 -mr-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label="Toggle menu"
           >
@@ -156,8 +159,14 @@ export default function Navbar() {
 
         {/* Mobile menu */}
         {menuOpen && (
-          <div className="md:hidden pb-4 border-t">
+          <div className="lg:hidden pb-4 border-t">
             <div className="flex flex-col gap-2 pt-4">
+              <Link href="/" className="px-4 py-3 text-brand-green hover:bg-gray-50 font-semibold min-h-[44px] flex items-center">
+                Home
+              </Link>
+              <Link href="/#how-it-works" className="px-4 py-3 text-brand-black hover:text-brand-green hover:bg-gray-50 font-medium min-h-[44px] flex items-center">
+                How It Works
+              </Link>
               <Link href="/search" className="px-4 py-3 text-brand-black hover:text-brand-green hover:bg-gray-50 font-medium min-h-[44px] flex items-center">
                 Find Professionals
               </Link>
