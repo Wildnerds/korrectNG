@@ -143,6 +143,7 @@ function isValidReportRange(range: DateRange) {
 export default function AdminAdsPage() {
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([]);
   const [form, setForm] = useState<CampaignForm>(emptyForm);
+  const [localImagePreviewUrl, setLocalImagePreviewUrl] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop');
   const [loading, setLoading] = useState(true);
@@ -159,6 +160,11 @@ export default function AdminAdsPage() {
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsError, setSettingsError] = useState('');
   const imageInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!localImagePreviewUrl) return;
+    return () => URL.revokeObjectURL(localImagePreviewUrl);
+  }, [localImagePreviewUrl]);
 
   const fetchCampaigns = useCallback(async () => {
     setLoading(true);
@@ -237,6 +243,7 @@ export default function AdminAdsPage() {
       return;
     }
 
+    setLocalImagePreviewUrl(URL.createObjectURL(file));
     setUploading(true);
     setError('');
     try {
@@ -259,8 +266,10 @@ export default function AdminAdsPage() {
         imagePublicId: uploadedImage.publicId,
         altText: current.altText || file.name.replace(/\.[^.]+$/, ''),
       }));
+      setLocalImagePreviewUrl(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not upload the image.');
+      setLocalImagePreviewUrl(null);
     } finally {
       setUploading(false);
     }
@@ -268,6 +277,7 @@ export default function AdminAdsPage() {
 
   const resetForm = () => {
     setForm(emptyForm);
+    setLocalImagePreviewUrl(null);
     setEditingId(null);
     setError('');
   };
@@ -305,6 +315,7 @@ export default function AdminAdsPage() {
   };
 
   const editCampaign = (campaign: AdCampaign) => {
+    setLocalImagePreviewUrl(null);
     setEditingId(campaign._id);
     setForm({
       campaignName: campaign.campaignName,
@@ -373,11 +384,12 @@ export default function AdminAdsPage() {
     1,
     ...(report?.daily || []).map((day) => Math.max(day.impressions, day.clicks))
   );
+  const previewImageUrl = localImagePreviewUrl || form.imageUrl;
   const previewAd: HomepageAd = {
     _id: 'preview',
     title: form.title,
     description: form.description,
-    imageUrl: form.imageUrl,
+    imageUrl: previewImageUrl,
     altText: form.altText || 'Ad image preview',
     buttonLabel: form.buttonLabel,
   };
@@ -517,9 +529,14 @@ export default function AdminAdsPage() {
           <div className="lg:col-span-2">
             <span className="mb-1.5 block text-sm font-semibold text-slate-700">Ad image</span>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              {form.imageUrl ? (
+              {previewImageUrl ? (
                 <div className="relative aspect-[16/8] w-full overflow-hidden rounded-xl bg-slate-100 sm:w-64">
-                  <Image src={form.imageUrl} alt={form.altText || 'Ad image preview'} fill unoptimized className="object-cover" />
+                  <Image src={previewImageUrl} alt={form.altText || 'Ad image preview'} fill unoptimized className="object-cover" />
+                  {uploading && (
+                    <span className="absolute bottom-2 right-2 rounded-full bg-slate-900/75 px-2.5 py-1 text-xs font-semibold text-white">
+                      Uploading…
+                    </span>
+                  )}
                 </div>
               ) : (
                 <div className="flex aspect-[16/8] w-full items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-500 sm:w-64">
