@@ -41,18 +41,31 @@ export function HomepageAdCard({
   previewMode?: 'mobile' | 'desktop';
   visitorId?: string;
 }) {
+  const [previewImageFailed, setPreviewImageFailed] = useState(false);
+  useEffect(() => {
+    setPreviewImageFailed(false);
+  }, [ad.imageUrl]);
+
   const visibleTitle = ad.title.trim().toLowerCase() === 'click to view' ? '' : ad.title;
   const content = (
     <>
       <div className="relative aspect-[16/8] overflow-hidden bg-emerald-50">
         {ad.imageUrl ? (
           preview ? (
-            <div
-              role="img"
-              aria-label={ad.altText}
-              className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-[1.03]"
-              style={{ backgroundImage: `url("${ad.imageUrl}")` }}
-            />
+            previewImageFailed ? (
+              <div className="flex h-full items-center justify-center px-4 text-center text-sm text-red-700">
+                The selected image could not be loaded. Try uploading it again.
+              </div>
+            ) : (
+              // Local blob URLs should be rendered by the browser without Next.js image handling.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={ad.imageUrl}
+                alt={ad.altText}
+                onError={() => setPreviewImageFailed(true)}
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+            )
           ) : (
             <Image
               src={ad.imageUrl}
