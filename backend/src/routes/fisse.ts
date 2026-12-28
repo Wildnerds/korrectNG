@@ -13,6 +13,7 @@ const router = Router();
 const fisseLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
+  skip: () => process.env.NODE_ENV === 'test',
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, error: 'Fisse is receiving too many requests. Please try again later.' },
@@ -795,7 +796,12 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       requestIntent !== 'question'
         ? getInitialFollowUp(problem, responseRule)
         : null;
-    if ((materialsRequest || symptoms || userMessage) && !findProfessionals && !emergency) {
+    if (
+      (materialsRequest || symptoms || userMessage) &&
+      !findProfessionals &&
+      !emergency &&
+      !solarInstallationRequest
+    ) {
       const fallback = getFollowUpFallbackResponse({
         problem,
         symptoms,

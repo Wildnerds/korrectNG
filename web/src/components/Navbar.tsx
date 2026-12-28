@@ -72,7 +72,7 @@ export default function Navbar() {
           </Link>
 
           <div className="hidden lg:flex items-center gap-4 xl:gap-6">
-            <Link href="/" className="text-sm text-brand-green font-semibold">
+            <Link href="/" className="rounded-full bg-brand-green px-4 py-2 text-sm text-white font-semibold">
               Home
             </Link>
             <Link href="/#how-it-works" className="text-sm text-brand-black hover:text-brand-green font-medium">
@@ -118,7 +118,7 @@ export default function Navbar() {
                 </Link>
                 <button
                   onClick={logout}
-                  className="px-4 py-2 border-2 border-brand-green text-brand-green rounded-md hover:bg-brand-green hover:text-white transition-colors font-semibold"
+                  className="rounded-full border-2 border-brand-green px-5 py-2 text-brand-green hover:bg-brand-green hover:text-white transition-colors font-semibold"
                 >
                   Sign Out
                 </button>

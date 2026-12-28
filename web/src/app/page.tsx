@@ -33,34 +33,44 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#f5fff8] via-white to-[#e9f8ef] text-brand-black">
+      <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#effff7] via-white to-[#dff8e9] text-brand-black">
         <div className="pointer-events-none absolute -right-28 -top-40 h-[30rem] w-[30rem] rounded-full bg-emerald-100/80 blur-3xl" />
-        <div className="relative mx-auto max-w-7xl px-4 pb-4 pt-5 sm:px-6 sm:pb-6 sm:pt-8 lg:px-8 lg:pt-8">
-          <div className="grid items-center gap-4 lg:grid-cols-[1.1fr_.9fr] lg:gap-8">
-            <div className="relative z-10">
-              <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-xs font-semibold text-brand-green shadow-sm sm:mb-3 sm:text-sm">
+        <div className="relative mx-auto max-w-[1440px] px-4 pb-5 pt-5 sm:px-6 sm:pb-7 sm:pt-7 lg:px-8 lg:pt-8">
+          <div className="grid min-h-[280px] items-center gap-2 lg:grid-cols-[300px_minmax(430px,1fr)_260px] lg:gap-4 xl:grid-cols-[330px_minmax(520px,1fr)_300px] xl:gap-6">
+            <div className="relative hidden h-[300px] items-end justify-center overflow-visible lg:flex xl:h-[320px]">
+              <div className="absolute bottom-10 h-52 w-52 rounded-full bg-emerald-200/70 blur-2xl" aria-hidden="true" />
+              <div className="absolute bottom-[24px] left-1/2 h-[235px] w-[235px] -translate-x-1/2 rounded-full border-[24px] border-emerald-200/70 bg-emerald-100/30 xl:h-[250px] xl:w-[250px]" aria-hidden="true" />
+              <Image
+                src="/images/fisse-mascot.png"
+                alt="Fisse, KorrectNG's friendly AI assistant"
+                width={1312}
+                height={1199}
+                priority
+                className="relative z-10 h-[290px] w-[290px] object-contain object-bottom drop-shadow-xl xl:h-[310px] xl:w-[310px]"
+              />
+              <div className="absolute bottom-3 left-0 z-20 rounded-2xl border border-white/90 bg-white px-3 py-2.5 text-xs shadow-xl sm:text-sm">
+                <span className="block font-bold text-brand-green">Hi, I&apos;m Fisse! 👋</span>
+                <span className="mt-0.5 block">What can I help fix?</span>
+              </div>
+            </div>
+
+            <div className="relative z-10 text-center">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-4 py-2 text-xs font-semibold text-brand-green shadow-sm sm:text-sm">
                 <span className="text-brand-orange" aria-hidden="true">✦</span>
-                <Image
-                  src="/images/fisse-mascot.png"
-                  alt=""
-                  width={28}
-                  height={28}
-                  className="h-7 w-7 rounded-full object-cover md:hidden"
-                />
                 Meet Fisse, your AI home-services guide
               </div>
-              <h1 className="max-w-3xl text-3xl font-extrabold leading-[1.04] tracking-tight text-brand-black sm:text-4xl lg:text-5xl">
+              <h1 className="mx-auto max-w-4xl text-4xl font-extrabold leading-[1.02] tracking-tight text-brand-black sm:text-5xl lg:text-[52px] xl:text-[58px]">
                 Ask Fisse.
                 <span className="block text-brand-green">Find the right professional.</span>
               </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
+              <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
                 Describe what you need. Get practical guidance, compare trusted professionals, and book with confidence.
               </p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-800 sm:gap-2.5 sm:text-sm">
+              <div className="mt-5 flex flex-wrap justify-center gap-2 text-xs font-semibold text-slate-800 sm:gap-2.5 sm:text-sm">
                 {[
                   { icon: '✓', label: 'Verified professionals' },
                   { icon: '✦', label: 'Helpful AI recommendations' },
-                  { icon: '◆', label: 'Secure payments' },
+                  { icon: '✓', label: 'Secure payments' },
                 ].map((benefit) => (
                   <span key={benefit.label} className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-emerald-100 bg-white/90 px-2.5 py-1.5 shadow-sm sm:min-h-9 sm:gap-2 sm:px-3">
                     <span className="text-brand-green" aria-hidden="true">{benefit.icon}</span>
@@ -70,21 +80,34 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="relative mx-auto hidden w-full max-w-[220px] md:block lg:max-w-[280px]">
-              <div className="absolute inset-4 rounded-full bg-emerald-200/60 blur-3xl" aria-hidden="true" />
-              <div className="relative overflow-hidden rounded-[1.75rem] border border-emerald-100 bg-brand-green shadow-xl shadow-emerald-950/10">
-                <Image
-                  src="/images/fisse-mascot.png"
-                  alt="Fisse, KorrectNG's friendly AI assistant"
-                  width={1312}
-                  height={1199}
-                  priority
-                  className="h-auto w-full object-cover"
-                />
+            <div className="relative hidden h-[300px] lg:block" aria-label="KorrectNG home services">
+              <svg className="absolute left-0 top-10 h-52 w-52 text-emerald-400/35" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+                <path d="M188 38c26 24 20 76-14 100-26 18-62 12-86 37" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
+              </svg>
+              <div className="absolute right-4 top-0 flex h-24 w-24 rotate-[7deg] items-center justify-center rounded-[28px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
+                <svg className="h-14 w-14 text-brand-green" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+                  <path d="m5 23 19-16 19 16v3H39v17H29V30h-10v13H9V26H5v-3Z" />
+                </svg>
               </div>
-              <div className="absolute bottom-3 left-2 rounded-xl border border-white/80 bg-white px-3 py-2 text-xs text-slate-800 shadow-lg lg:-left-3">
-                <span className="block font-bold text-brand-green">Hi, I&apos;m Fisse! 👋</span>
-                <span className="mt-0.5 block">What can I help fix?</span>
+              <div className="absolute right-24 top-24 flex h-24 w-24 -rotate-[8deg] items-center justify-center rounded-[28px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
+                <svg className="h-14 w-14 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M17 31 31 17" />
+                  <path d="M13 35c-5-5-5-12 0-17l5-5 7 7-5 5c-2 2-2 5 0 7l-7 3Z" />
+                  <path d="M31 17l4-4 5 5-4 4" />
+                </svg>
+              </div>
+              <div className="absolute bottom-2 right-2 flex h-24 w-24 rotate-[8deg] items-center justify-center rounded-[28px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
+                <svg className="h-14 w-14 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M24 5 40 12v10c0 10-6 17-16 21C14 39 8 32 8 22V12l16-7Z" fill="#e8faf0" />
+                  <path d="m16 24 5 5 12-13" />
+                </svg>
+              </div>
+              <div className="absolute bottom-0 right-28 flex h-24 w-24 -rotate-[6deg] items-center justify-center rounded-[28px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
+                <svg className="h-14 w-14 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 9h6l5 23h19l5-16H13" fill="#eefaf3" />
+                  <circle cx="20" cy="38" r="3" fill="currentColor" stroke="none" />
+                  <circle cx="36" cy="38" r="3" fill="currentColor" stroke="none" />
+                </svg>
               </div>
             </div>
           </div>

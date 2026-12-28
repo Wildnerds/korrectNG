@@ -1,5 +1,6 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
+import { existsSync } from 'fs';
 
 let mongoServer: MongoMemoryServer;
 
@@ -7,8 +8,16 @@ let mongoServer: MongoMemoryServer;
 jest.setTimeout(30000);
 
 beforeAll(async () => {
-  // Create in-memory MongoDB instance
-  mongoServer = await MongoMemoryServer.create();
+  const windowsMongoBinary = 'C:\\Program Files\\MongoDB\\Server\\9.0\\bin\\mongod.exe';
+  const systemMongoBinary =
+    process.platform === 'win32' && existsSync(windowsMongoBinary)
+      ? windowsMongoBinary
+      : undefined;
+  mongoServer = await MongoMemoryServer.create(
+    systemMongoBinary
+      ? { binary: { systemBinary: systemMongoBinary } }
+      : undefined
+  );
   const mongoUri = mongoServer.getUri();
 
   // Connect mongoose to in-memory database
@@ -18,7 +27,9 @@ beforeAll(async () => {
 afterAll(async () => {
   // Clean up connections
   await mongoose.disconnect();
-  await mongoServer.stop();
+  if (mongoServer) {
+    await mongoServer.stop();
+  }
 });
 
 afterEach(async () => {
