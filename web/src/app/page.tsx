@@ -85,30 +85,28 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="relative hidden h-[280px] lg:block" aria-label="KorrectNG home services">
-              <svg className="absolute left-0 top-5 h-56 w-56 text-emerald-400/35" viewBox="0 0 220 220" fill="none" aria-hidden="true">
-                <path d="M190 34c34 20 28 76-6 101-26 19-69 7-86 46-9 20 2 34 19 39" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
+            <div className="relative mx-auto hidden h-[220px] w-[220px] lg:block" aria-label="KorrectNG home services">
+              <svg className="absolute inset-0 h-full w-full text-emerald-400/40" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+                <path d="M179 35c14 25 3 48-25 55-32 8-66 7-82 36-12 22-4 44 14 55" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
               </svg>
-              <div className="absolute right-4 top-5 flex h-20 w-20 rotate-[7deg] items-center justify-center rounded-[25px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
-                <svg className="h-12 w-12 text-brand-green" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+              <div className="absolute right-0 top-0 flex h-[68px] w-[68px] rotate-[7deg] items-center justify-center rounded-[22px] border border-emerald-100 bg-white shadow-lg shadow-emerald-950/10">
+                <svg className="h-10 w-10 text-brand-green" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
                   <path d="m5 23 19-16 19 16v3H39v17H29V30h-10v13H9V26H5v-3Z" />
                 </svg>
               </div>
-              <div className="absolute left-3 top-[105px] flex h-20 w-20 -rotate-[8deg] items-center justify-center rounded-[25px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
-                <svg className="h-12 w-12 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M17 31 31 17" />
-                  <path d="M13 35c-5-5-5-12 0-17l5-5 7 7-5 5c-2 2-2 5 0 7l-7 3Z" />
-                  <path d="M31 17l4-4 5 5-4 4" />
+              <div className="absolute left-0 top-[58px] flex h-[68px] w-[68px] -rotate-[8deg] items-center justify-center rounded-[22px] border border-emerald-100 bg-white shadow-lg shadow-emerald-950/10">
+                <svg className="h-10 w-10 text-brand-green" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+                  <path d="M31.4 4.8a13 13 0 0 0-13.1 17.8L5.1 35.8a5.1 5.1 0 0 0 7.2 7.2l13.2-13.2a13 13 0 0 0 17.7-13.1l-9.1 8-6.2-1.6-1.6-6.2 8-9.1a13 13 0 0 0-2.9-2.9Z" />
                 </svg>
               </div>
-              <div className="absolute right-1 top-[132px] flex h-20 w-20 rotate-[8deg] items-center justify-center rounded-[25px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
-                <svg className="h-12 w-12 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <div className="absolute right-0 top-[76px] flex h-[68px] w-[68px] rotate-[8deg] items-center justify-center rounded-[22px] border border-emerald-100 bg-white shadow-lg shadow-emerald-950/10">
+                <svg className="h-10 w-10 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M24 5 40 12v10c0 10-6 17-16 21C14 39 8 32 8 22V12l16-7Z" fill="#e8faf0" />
                   <path d="m16 24 5 5 12-13" />
                 </svg>
               </div>
-              <div className="absolute bottom-0 left-[74px] flex h-20 w-20 -rotate-[6deg] items-center justify-center rounded-[25px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
-                <svg className="h-12 w-12 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <div className="absolute bottom-0 left-[62px] flex h-[68px] w-[68px] -rotate-[6deg] items-center justify-center rounded-[22px] border border-emerald-100 bg-white shadow-lg shadow-emerald-950/10">
+                <svg className="h-10 w-10 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M5 9h6l5 23h19l5-16H13" fill="#eefaf3" />
                   <circle cx="20" cy="38" r="3" fill="currentColor" stroke="none" />
                   <circle cx="36" cy="38" r="3" fill="currentColor" stroke="none" />
