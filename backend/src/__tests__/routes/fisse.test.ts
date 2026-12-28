@@ -179,6 +179,20 @@ describe('Fisse DIY assistance', () => {
     expect(response.body.error).toContain('valid JPEG, PNG, or WebP');
   });
 
+  it('clearly says when a photo could not be inspected', async () => {
+    const response = await request(app)
+      .post('/api/v1/fisse/assist')
+      .send({
+        problem: 'My AC is not cooling',
+        image: 'data:image/jpeg;base64,/9j/2Q==',
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.imageAnalyzed).toBe(false);
+    expect(response.body.data.message).toContain('I couldn’t inspect the photo this time');
+    expect(response.body.data.message).toContain('based only on your description');
+  });
+
   it('does not claim to find a professional when no verified match exists', async () => {
     const response = await request(app)
       .post('/api/v1/fisse/assist')

@@ -37,6 +37,7 @@ interface FisseResult {
   solutions: string[];
   clarifyingQuestion?: string | null;
   sources?: FisseSource[];
+  imageAnalyzed?: boolean;
   artisans: Recommendation[];
   merchants: Recommendation[];
 }
@@ -156,6 +157,7 @@ function isFisseResult(value: unknown): value is FisseResult {
     typeof result.emergency === 'boolean' &&
     typeof result.diyPossible === 'boolean' &&
     typeof result.message === 'string' &&
+    (result.imageAnalyzed === undefined || typeof result.imageAnalyzed === 'boolean') &&
     Array.isArray(result.solutions) &&
     Array.isArray(result.artisans) &&
     Array.isArray(result.merchants) &&
@@ -648,7 +650,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
         </div>
       )}
 
-      <div className={`${dense ? 'max-h-[360px] px-0 py-1' : compact ? 'max-h-[520px] px-5 py-5' : 'max-h-[560px] px-5 py-5'} overflow-y-auto`}>
+      <div className={`${dense ? 'max-h-[360px] px-0 py-0' : compact ? 'max-h-[520px] px-5 py-5' : 'max-h-[560px] px-5 py-5'} overflow-y-auto`}>
         {dense && (
           <div className="mb-2 flex items-center justify-end gap-2">
             {user && (
@@ -688,7 +690,7 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
           </section>
         ) : (
           <>
-            <div className="mb-4 space-y-3" role="log" aria-live="polite" aria-label="Conversation with Fisse">
+            <div className={`${dense ? 'mb-2' : 'mb-4'} space-y-3`} role="log" aria-live="polite" aria-label="Conversation with Fisse">
               {transcript.map((message, index) => (
                 <div key={`${index}-${message.role}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 ${message.role === 'user' ? 'rounded-tr-md bg-brand-green text-white' : 'rounded-tl-md bg-brand-light-gray text-brand-black'}`}>
@@ -769,11 +771,11 @@ export default function FisseExperience({ compact = false, autoOpen = false, den
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-7-7 7 7-7 7" /></svg>
                   </button>
                 </form>
-                <div className="mt-2">
-                  <p className="mb-1.5 text-[11px] font-semibold text-slate-500 sm:text-xs">Try asking about</p>
-                  <div className="flex flex-wrap gap-1.5">
+                <div className="mt-2 sm:flex sm:items-center sm:gap-4">
+                  <p className="mb-1.5 text-[11px] font-semibold text-slate-500 sm:mb-0 sm:shrink-0 sm:text-xs">Try asking about</p>
+                  <div className="flex flex-wrap gap-1.5 sm:flex-nowrap sm:gap-2">
                     {QUICK_PROBLEMS.map((item) => (
-                      <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="min-h-9 rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-green transition hover:border-brand-green/40 hover:bg-emerald-50 disabled:opacity-50 sm:text-xs">
+                      <button key={item} type="button" onClick={() => void submitProblem(item)} disabled={loading} className="min-h-8 whitespace-nowrap rounded-full border border-emerald-100 bg-white px-2.5 py-1 text-[10px] font-semibold text-brand-green transition hover:border-brand-green/40 hover:bg-emerald-50 disabled:opacity-50 sm:min-h-9 sm:px-3 sm:text-xs">
                         {item}
                       </button>
                     ))}

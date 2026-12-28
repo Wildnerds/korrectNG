@@ -779,6 +779,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       message = 'I understand this can be concerning. I can help you make sense of what you’ve noticed, but this may need a qualified professional rather than a repair attempt at home.';
     }
     let sources: Array<{ title: string; url: string }> = [];
+    let imageAnalyzed: boolean | undefined = imageDataUrl ? false : undefined;
     const conversationHistory = (conversation?.messages || historyValidation.data).map((entry) => ({
       role: entry.role,
       content:
@@ -849,6 +850,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         if (responseRule.diyPossible || solarInstallationRequest) solutions = personalized.solutions;
         clarifyingQuestion = personalized.clarifyingQuestion;
         sources = personalized.sources;
+        if (imageDataUrl) imageAnalyzed = personalized.imageAnalyzed === true;
       }
     }
 
@@ -901,6 +903,9 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
         ? `I found ${professionalCount} verified ${professionalType}${location ? ` near ${location}` : ''}. Take a look and see which profile feels right for your job.`
         : `I couldn’t find verified ${professionalType}${location ? ` in ${location}` : ' in that area'} right now. You could try a nearby area or broaden the search.`;
     }
+    if (imageDataUrl && !imageAnalyzed) {
+      message += '\n\nI couldn’t inspect the photo this time, so this guidance is based only on your description. Please try again later or describe what you can see.';
+    }
 
     const result = {
       category: responseRule.label,
@@ -911,6 +916,7 @@ router.post('/assist', fisseLimiter, optionalProtect, async (req, res, next) => 
       diyPossible: responseRule.diyPossible && !emergency,
       professionalsRequested: findProfessionals,
       message,
+      imageAnalyzed,
       solutions,
       clarifyingQuestion,
       sources,

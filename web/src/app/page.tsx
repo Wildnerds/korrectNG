@@ -35,19 +35,24 @@ export default async function HomePage() {
       {/* Hero */}
       <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#effff7] via-white to-[#dff8e9] text-brand-black">
         <div className="pointer-events-none absolute -right-28 -top-40 h-[30rem] w-[30rem] rounded-full bg-emerald-100/80 blur-3xl" />
-        <div className="relative mx-auto max-w-[1440px] px-4 pb-5 pt-5 sm:px-6 sm:pb-7 sm:pt-7 lg:px-8 lg:pt-8">
-          <div className="grid min-h-[280px] items-center gap-2 lg:grid-cols-[300px_minmax(430px,1fr)_260px] lg:gap-4 xl:grid-cols-[330px_minmax(520px,1fr)_300px] xl:gap-6">
-            <div className="relative hidden h-[300px] items-end justify-center overflow-visible lg:flex xl:h-[320px]">
-              <div className="absolute bottom-10 h-52 w-52 rounded-full bg-emerald-200/70 blur-2xl" aria-hidden="true" />
-              <div className="absolute bottom-[24px] left-1/2 h-[235px] w-[235px] -translate-x-1/2 rounded-full border-[24px] border-emerald-200/70 bg-emerald-100/30 xl:h-[250px] xl:w-[250px]" aria-hidden="true" />
-              <Image
-                src="/images/fisse-mascot.png"
-                alt="Fisse, KorrectNG's friendly AI assistant"
-                width={1312}
-                height={1199}
-                priority
-                className="relative z-10 h-[290px] w-[290px] object-contain object-bottom drop-shadow-xl xl:h-[310px] xl:w-[310px]"
-              />
+        <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full" viewBox="0 0 1440 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 30C170 86 340 102 520 80c160-20 240-28 390-5 210 32 360 12 530-52v77H0V30Z" fill="#16a34a" />
+        </svg>
+        <div className="relative mx-auto max-w-[1440px] px-4 pb-3 pt-3 sm:px-6 sm:pb-4 lg:px-8">
+          <div className="grid items-center gap-2 lg:min-h-[300px] lg:grid-cols-[270px_minmax(0,1fr)_230px] lg:gap-4 xl:grid-cols-[300px_minmax(0,1fr)_260px] xl:gap-5">
+            <div className="relative hidden h-[280px] items-end justify-center overflow-visible lg:flex">
+              <div className="absolute bottom-5 h-60 w-60 rounded-full bg-emerald-200/70 blur-2xl" aria-hidden="true" />
+              <div className="absolute bottom-1 left-1/2 h-[250px] w-[250px] -translate-x-1/2 rounded-full border-[22px] border-emerald-200/70 bg-emerald-100/30" aria-hidden="true" />
+              <div className="absolute bottom-1 left-1/2 z-10 h-[270px] w-[270px] -translate-x-1/2 overflow-hidden rounded-full">
+                <Image
+                  src="/images/fisse-mascot.png"
+                  alt="Fisse, KorrectNG's friendly AI assistant"
+                  width={1312}
+                  height={1199}
+                  priority
+                  className="h-full w-full scale-[1.14] object-cover object-[50%_18%] drop-shadow-xl"
+                />
+              </div>
               <div className="absolute bottom-3 left-0 z-20 rounded-2xl border border-white/90 bg-white px-3 py-2.5 text-xs shadow-xl sm:text-sm">
                 <span className="block font-bold text-brand-green">Hi, I&apos;m Fisse! 👋</span>
                 <span className="mt-0.5 block">What can I help fix?</span>
@@ -59,14 +64,14 @@ export default async function HomePage() {
                 <span className="text-brand-orange" aria-hidden="true">✦</span>
                 Meet Fisse, your AI home-services guide
               </div>
-              <h1 className="mx-auto max-w-4xl text-4xl font-extrabold leading-[1.02] tracking-tight text-brand-black sm:text-5xl lg:text-[52px] xl:text-[58px]">
+              <h1 className="mx-auto max-w-4xl text-4xl font-extrabold leading-[1.02] tracking-tight text-brand-black sm:text-5xl lg:text-[42px] xl:text-[46px] 2xl:text-[52px]">
                 Ask Fisse.
-                <span className="block text-brand-green">Find the right professional.</span>
+                <span className="block text-brand-green xl:whitespace-nowrap">Find the right professional.</span>
               </h1>
-              <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
+              <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
                 Describe what you need. Get practical guidance, compare trusted professionals, and book with confidence.
               </p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2 text-xs font-semibold text-slate-800 sm:gap-2.5 sm:text-sm">
+              <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs font-semibold text-slate-800 sm:gap-2.5 sm:text-sm">
                 {[
                   { icon: '✓', label: 'Verified professionals' },
                   { icon: '✦', label: 'Helpful AI recommendations' },
@@ -80,30 +85,30 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="relative hidden h-[300px] lg:block" aria-label="KorrectNG home services">
-              <svg className="absolute left-0 top-10 h-52 w-52 text-emerald-400/35" viewBox="0 0 220 220" fill="none" aria-hidden="true">
-                <path d="M188 38c26 24 20 76-14 100-26 18-62 12-86 37" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
+            <div className="relative hidden h-[280px] lg:block" aria-label="KorrectNG home services">
+              <svg className="absolute left-0 top-5 h-56 w-56 text-emerald-400/35" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+                <path d="M190 34c34 20 28 76-6 101-26 19-69 7-86 46-9 20 2 34 19 39" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
               </svg>
-              <div className="absolute right-4 top-0 flex h-24 w-24 rotate-[7deg] items-center justify-center rounded-[28px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
-                <svg className="h-14 w-14 text-brand-green" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+              <div className="absolute right-4 top-5 flex h-20 w-20 rotate-[7deg] items-center justify-center rounded-[25px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
+                <svg className="h-12 w-12 text-brand-green" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
                   <path d="m5 23 19-16 19 16v3H39v17H29V30h-10v13H9V26H5v-3Z" />
                 </svg>
               </div>
-              <div className="absolute right-24 top-24 flex h-24 w-24 -rotate-[8deg] items-center justify-center rounded-[28px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
-                <svg className="h-14 w-14 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <div className="absolute left-3 top-[105px] flex h-20 w-20 -rotate-[8deg] items-center justify-center rounded-[25px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
+                <svg className="h-12 w-12 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M17 31 31 17" />
                   <path d="M13 35c-5-5-5-12 0-17l5-5 7 7-5 5c-2 2-2 5 0 7l-7 3Z" />
                   <path d="M31 17l4-4 5 5-4 4" />
                 </svg>
               </div>
-              <div className="absolute bottom-2 right-2 flex h-24 w-24 rotate-[8deg] items-center justify-center rounded-[28px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
-                <svg className="h-14 w-14 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <div className="absolute right-1 top-[132px] flex h-20 w-20 rotate-[8deg] items-center justify-center rounded-[25px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
+                <svg className="h-12 w-12 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M24 5 40 12v10c0 10-6 17-16 21C14 39 8 32 8 22V12l16-7Z" fill="#e8faf0" />
                   <path d="m16 24 5 5 12-13" />
                 </svg>
               </div>
-              <div className="absolute bottom-0 right-28 flex h-24 w-24 -rotate-[6deg] items-center justify-center rounded-[28px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
-                <svg className="h-14 w-14 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <div className="absolute bottom-0 left-[74px] flex h-20 w-20 -rotate-[6deg] items-center justify-center rounded-[25px] border border-emerald-100 bg-white shadow-xl shadow-emerald-950/10">
+                <svg className="h-12 w-12 text-brand-green" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M5 9h6l5 23h19l5-16H13" fill="#eefaf3" />
                   <circle cx="20" cy="38" r="3" fill="currentColor" stroke="none" />
                   <circle cx="36" cy="38" r="3" fill="currentColor" stroke="none" />
@@ -112,29 +117,26 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="relative z-10 mx-auto mt-4 max-w-6xl sm:mt-5">
+          <div className="relative z-10 mx-auto mt-1 max-w-[1200px]">
             <HomeSearchExperience />
           </div>
-        </div>
-      </section>
 
-      {/* Trust Badges */}
-      <section className="bg-white px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3 rounded-3xl border border-slate-100 bg-white p-4 shadow-lg shadow-emerald-950/5 sm:gap-4 sm:p-5 md:grid-cols-4 md:rounded-full md:px-7">
-          {[
-            { icon: '✓', title: 'Verified profiles', text: 'Know who you are hiring' },
-            { icon: '★', title: 'Real customer reviews', text: 'Compare past experiences' },
-            { icon: '◆', title: 'Secure transactions', text: 'Escrow protection on-platform' },
-            { icon: '⌖', title: 'Local professionals', text: 'Find help in your area' },
-          ].map((item) => (
-            <div key={item.title} className="flex min-w-0 items-center gap-3 px-1 sm:px-3 md:border-r md:border-slate-200 md:px-4 last:border-r-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-xl font-bold text-brand-green sm:h-12 sm:w-12 sm:text-2xl" aria-hidden="true">{item.icon}</span>
-              <div className="min-w-0">
-                <h2 className="text-xs font-bold text-brand-black sm:text-sm">{item.title}</h2>
-                <p className="mt-1 text-[11px] leading-4 text-brand-gray sm:text-xs">{item.text}</p>
+          <div className="relative z-10 mx-auto mt-5 grid max-w-[1200px] grid-cols-2 gap-2 rounded-full border border-white/90 bg-white/90 px-4 py-3 shadow-lg shadow-emerald-950/5 sm:gap-3 sm:px-6 md:grid-cols-4 md:gap-0 md:px-7">
+            {[
+              { icon: '✓', title: 'Verified profiles', text: 'Know who you are hiring' },
+              { icon: '★', title: 'Real customer reviews', text: 'Compare past experiences' },
+              { icon: '◆', title: 'Secure transactions', text: 'Shop with confidence on-platform' },
+              { icon: '⌖', title: 'Local professionals', text: 'Find help in your area' },
+            ].map((item) => (
+              <div key={item.title} className="flex min-w-0 items-center gap-2 px-1 sm:gap-3 md:border-r md:border-slate-200 md:px-4 last:border-r-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-brand-green sm:h-11 sm:w-11 sm:text-xl" aria-hidden="true">{item.icon}</span>
+                <div className="min-w-0">
+                  <h2 className="text-[11px] font-bold text-brand-black sm:text-sm">{item.title}</h2>
+                  <p className="mt-0.5 text-[10px] leading-4 text-brand-gray sm:text-xs">{item.text}</p>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </section>
 

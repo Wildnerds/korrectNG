@@ -295,7 +295,74 @@ describe('generateFisseResponse', () => {
       solutions: [approvedSteps[0]],
       clarifyingQuestion: null,
       sources: [{ title: 'Official AC guidance', url: 'https://example.com/ac' }],
+      imageAnalyzed: true,
     });
+  });
+
+  it('still sends an attached image to vision when the first text response fails', async () => {
+    post
+      .mockRejectedValueOnce(new Error('Text model unavailable'))
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                message: 'The photo shows a visibly damaged vent, but it does not confirm the cause.',
+                relevantStepIndexes: [0],
+                clarifyingQuestion: null,
+              }),
+            },
+          }],
+        },
+      } as never);
+
+    const result = await generateFisseResponse({
+      problem: 'My AC is not cooling',
+      symptoms: '',
+      userMessage: 'Please inspect this photo.',
+      category: 'Air conditioning issue',
+      intent: 'repair',
+      diyPossible: true,
+      approvedSteps,
+      history: [],
+      imageDataUrl: 'data:image/jpeg;base64,/9j/2Q==',
+    });
+
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1][1].model).toBe('test-specialist-model');
+    expect(post.mock.calls[1][1].messages[1].content).toEqual([
+      expect.objectContaining({ type: 'text' }),
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,/9j/2Q==' } },
+    ]);
+    expect(result?.imageAnalyzed).toBe(true);
+    expect(result?.solutions).toEqual([approvedSteps[0]]);
+  });
+
+  it('marks an image uninspected when the vision request fails', async () => {
+    post
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: { content: JSON.stringify(firstPassResponse(false)) },
+          }],
+        },
+      } as never)
+      .mockRejectedValueOnce(new Error('Vision model unavailable'));
+
+    const result = await generateFisseResponse({
+      problem: 'My AC is not cooling',
+      symptoms: '',
+      userMessage: '',
+      category: 'Air conditioning issue',
+      intent: 'repair',
+      diyPossible: true,
+      approvedSteps,
+      history: [],
+      imageDataUrl: 'data:image/jpeg;base64,/9j/2Q==',
+    });
+
+    expect(result?.imageAnalyzed).toBe(false);
+    expect(result?.solutions).toEqual([approvedSteps[1]]);
   });
 
   it('does not make a Venice request when the API key is missing', async () => {

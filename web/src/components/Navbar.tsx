@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 
 export default function Navbar() {
+  const pathname = usePathname();
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -37,11 +39,12 @@ export default function Navbar() {
         : user?.role === 'merchant'
           ? '/dashboard/merchant'
           : '/dashboard/customer';
+  const isHomePage = pathname === '/';
 
   return (
-    <nav className="bg-white shadow-sm sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
+    <nav className={`${isHomePage ? 'bg-[#effff7]/90' : 'bg-white shadow-sm'} sticky top-0 z-50`}>
+      <div className={`${isHomePage ? 'mx-auto max-w-[1360px] px-4 pt-1.5 sm:px-6 lg:px-0' : 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'}`}>
+        <div className={`flex items-center justify-between ${isHomePage ? 'h-[58px] rounded-full border border-white/90 bg-white/95 px-5 shadow-sm sm:px-8' : 'h-16'}`}>
           <Link
             href="/"
             onClick={(event) => {
