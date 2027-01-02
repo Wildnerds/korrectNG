@@ -343,6 +343,60 @@ describe('generateFisseResponse', () => {
     });
   });
 
+  it('retries an empty vision response once in JSON-object mode', async () => {
+    post
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: { content: JSON.stringify(firstPassResponse(false)) },
+          }],
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: { content: '' },
+            finish_reason: 'stop',
+          }],
+          usage: { completion_tokens: 0 },
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                message: 'The photo shows visible damage to the front bumper.',
+                relevantStepIndexes: [],
+                clarifyingQuestion: null,
+              }),
+            },
+          }],
+        },
+      } as never);
+
+    const result = await generateFisseResponse({
+      problem: 'Please inspect this damaged car',
+      symptoms: '',
+      userMessage: '',
+      category: 'Vehicle issue',
+      intent: 'repair',
+      diyPossible: false,
+      approvedSteps: [],
+      history: [],
+      imageDataUrl: 'data:image/jpeg;base64,/9j/2Q==',
+    });
+
+    expect(post).toHaveBeenCalledTimes(3);
+    expect(post.mock.calls[2][1].response_format).toEqual({ type: 'json_object' });
+    expect(post.mock.calls[2][1].messages[1].content).toEqual([
+      expect.objectContaining({ type: 'text' }),
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,/9j/2Q==' } },
+    ]);
+    expect(result?.imageAnalyzed).toBe(true);
+    expect(result?.message).toBe('The photo shows visible damage to the front bumper.');
+  });
+
   it('still sends an attached image to vision when the first text response fails', async () => {
     post
       .mockRejectedValueOnce(new Error('Text model unavailable'))

@@ -642,10 +642,59 @@ async function requestCompletion(
     }
   );
 
+  const choice = response.data?.choices?.[0];
+  const message = choice?.message;
+  const messageFields =
+    message && typeof message === 'object' && !Array.isArray(message)
+      ? Object.keys(message).slice(0, 10)
+      : [];
   return {
-    content: response.data?.choices?.[0]?.message?.content,
+    content: message?.content,
     sources: parseSources(response.data?.venice_parameters?.web_search_citations),
+    metadata: {
+      finishReason: typeof choice?.finish_reason === 'string' ? choice.finish_reason : undefined,
+      completionTokens: Number.isInteger(response.data?.usage?.completion_tokens)
+        ? response.data.usage.completion_tokens
+        : undefined,
+      messageFields,
+      hasRefusal: typeof message?.refusal === 'string' && message.refusal.length > 0,
+      toolCallCount: Array.isArray(message?.tool_calls) ? message.tool_calls.length : 0,
+    },
   };
+}
+
+async function requestCompletionWithJsonFallback(
+  apiKey: string,
+  completionUrl: string,
+  model: string,
+  stage: string,
+  messages: Array<Record<string, unknown>>,
+  responseFormat: Record<string, unknown>,
+  options: { maxTokens: number; enableWebSearch?: boolean }
+) {
+  const response = await requestCompletion(
+    apiKey,
+    completionUrl,
+    model,
+    messages,
+    responseFormat,
+    options
+  );
+  if (typeof response.content !== 'string' || response.content.trim()) return response;
+
+  log.warn('Venice returned an empty response; retrying once with JSON-object mode', {
+    model,
+    stage,
+    ...response.metadata,
+  });
+  return requestCompletion(
+    apiKey,
+    completionUrl,
+    model,
+    messages,
+    { type: 'json_object' },
+    options
+  );
 }
 
 export async function generateFisseResponse(input: FisseAdvisorInput): Promise<FisseAdvisorResult | null> {
@@ -708,10 +757,11 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
   let firstPassGenerated = false;
   if (firstModel) {
     try {
-      const response = await requestCompletion(
+      const response = await requestCompletionWithJsonFallback(
         apiKey,
         completionUrl,
         firstModel,
+        'first_response',
         [
           {
             role: 'system',
@@ -768,6 +818,7 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
       } else {
         log.warn('Venice first-response model returned invalid structured data; using reviewed fallback guidance', {
           model: firstModel,
+          ...response.metadata,
           ...(typeof response.content === 'string'
             ? getStructuredOutputShape(response.content)
             : { format: typeof response.content }),
@@ -852,10 +903,11 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
         },
       ];
 
-      const response = await requestCompletion(
+      const response = await requestCompletionWithJsonFallback(
         apiKey,
         completionUrl,
         stage.model,
+        stage.image ? 'vision' : stage.search ? 'research' : 'specialist',
         stageMessages,
         {
           type: 'json_schema',
@@ -871,6 +923,7 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
         log.warn('Venice specialist model returned no structured Fisse response; keeping the previous safe response', {
           model: stage.model,
           stage: stage.image ? 'vision' : stage.search ? 'research' : 'specialist',
+          ...response.metadata,
         });
         continue;
       }
@@ -881,6 +934,7 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
         log.warn('Venice specialist model returned invalid structured data; keeping the previous safe response', {
           model: stage.model,
           stage: stage.image ? 'vision' : stage.search ? 'research' : 'specialist',
+          ...response.metadata,
           ...getStructuredOutputShape(response.content),
         });
         continue;
