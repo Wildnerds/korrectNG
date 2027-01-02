@@ -300,6 +300,49 @@ describe('generateFisseResponse', () => {
     });
   });
 
+  it('accepts a vision message without step indexes and adds no unapproved solutions', async () => {
+    post
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: { content: JSON.stringify(firstPassResponse(false)) },
+          }],
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                message: 'The photo shows visible damage to the front bumper; it cannot confirm internal mechanical damage.',
+                clarifyingQuestion: null,
+              }),
+            },
+          }],
+        },
+      } as never);
+
+    const result = await generateFisseResponse({
+      problem: 'Please inspect this damaged car',
+      symptoms: '',
+      userMessage: '',
+      category: 'Vehicle issue',
+      intent: 'repair',
+      diyPossible: false,
+      approvedSteps,
+      history: [],
+      imageDataUrl: 'data:image/jpeg;base64,/9j/2Q==',
+    });
+
+    expect(result).toEqual({
+      message: 'The photo shows visible damage to the front bumper; it cannot confirm internal mechanical damage.',
+      solutions: [],
+      clarifyingQuestion: null,
+      sources: [],
+      imageAnalyzed: true,
+    });
+  });
+
   it('still sends an attached image to vision when the first text response fails', async () => {
     post
       .mockRejectedValueOnce(new Error('Text model unavailable'))
@@ -401,8 +444,8 @@ describe('generateFisseResponse', () => {
           choices: [{
             message: {
               content: JSON.stringify({
-                message: 'The photo appears to show visible vehicle damage.',
                 clarifyingQuestion: null,
+                relevantStepIndexes: [],
               }),
             },
           }],
@@ -427,12 +470,11 @@ describe('generateFisseResponse', () => {
       expect.objectContaining({
         stage: 'vision',
         format: 'json_object',
-        keys: ['message', 'clarifyingQuestion'],
-        messageType: 'string',
-        relevantStepIndexesType: 'undefined',
+        keys: ['clarifyingQuestion', 'relevantStepIndexes'],
+        messageType: 'undefined',
+        relevantStepIndexesType: 'array',
       })
     );
-    expect(JSON.stringify(warn.mock.calls)).not.toContain('visible vehicle damage');
   });
 
   it('does not make a Venice request when the API key is missing', async () => {

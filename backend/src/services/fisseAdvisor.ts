@@ -465,14 +465,14 @@ function parseAdvisorResponse(content: string, approvedSteps: string[], sources:
     if (!parsed || typeof parsed !== 'object') return null;
 
     const result = parsed;
-    if (!Array.isArray(result.relevantStepIndexes)) return null;
-
-    const stepIndexes = [...new Set(
-      result.relevantStepIndexes.filter(
-        (index): index is number =>
-          Number.isInteger(index) && (index as number) >= 0 && (index as number) < approvedSteps.length
-      )
-    )].slice(0, 3);
+    const stepIndexes = Array.isArray(result.relevantStepIndexes)
+      ? [...new Set(
+          result.relevantStepIndexes.filter(
+            (index): index is number =>
+              Number.isInteger(index) && (index as number) >= 0 && (index as number) < approvedSteps.length
+          )
+        )].slice(0, 3)
+      : [];
     const message = typeof result.message === 'string' ? cleanText(result.message, 1400) : '';
     const question =
       typeof result.clarifyingQuestion === 'string'
