@@ -461,14 +461,10 @@ function parseSources(value: unknown): FisseSource[] {
 
 function parseAdvisorResponse(content: string, approvedSteps: string[], sources: FisseSource[]): FisseAdvisorResult | null {
   try {
-    const parsed: unknown = JSON.parse(content);
+    const parsed = parseStructuredObject(content);
     if (!parsed || typeof parsed !== 'object') return null;
 
-    const result = parsed as {
-      message?: unknown;
-      relevantStepIndexes?: unknown;
-      clarifyingQuestion?: unknown;
-    };
+    const result = parsed;
     if (!Array.isArray(result.relevantStepIndexes)) return null;
 
     const stepIndexes = [...new Set(
@@ -498,13 +494,44 @@ function parseAdvisorResponse(content: string, approvedSteps: string[], sources:
   }
 }
 
+function parseStructuredObject(content: string): Record<string, unknown> | null {
+  const trimmed = content.trim();
+  const fencedJson = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const candidate = fencedJson ? fencedJson[1].trim() : trimmed;
+
+  try {
+    const parsed: unknown = JSON.parse(candidate);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function getStructuredOutputShape(content: string) {
+  const parsed = parseStructuredObject(content);
+  if (!parsed) {
+    return {
+      format: content.trim().startsWith('```') ? 'invalid_fenced_json' : 'invalid_json',
+      responseLength: content.length,
+    };
+  }
+
+  return {
+    format: content.trim().startsWith('```') ? 'fenced_json_object' : 'json_object',
+    keys: Object.keys(parsed).slice(0, 10),
+    messageType: typeof parsed.message,
+    relevantStepIndexesType: Array.isArray(parsed.relevantStepIndexes)
+      ? 'array'
+      : typeof parsed.relevantStepIndexes,
+  };
+}
+
 function parseFirstPass(content: string, approvedSteps: string[]): FirstPassResult | null {
   try {
-    const parsed: unknown = JSON.parse(content);
-    if (!parsed || typeof parsed !== 'object') return null;
-
-    const result = parsed as Record<string, unknown>;
-    const response = parseAdvisorResponse(content, approvedSteps, []);
+    const result = parseStructuredObject(content);
+    if (!result) return null;
+    const response = parseAdvisorResponse(JSON.stringify(result), approvedSteps, []);
     const trades = ['plumbing', 'electrical', 'hvac', 'carpentry', 'roofing', 'appliance', 'automotive', 'solar', 'generator', 'phone-repair', 'other'];
     const severities = ['cosmetic', 'moderate', 'urgent', 'emergency', 'unknown'];
     if (
@@ -739,7 +766,12 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
         firstPass = parsed;
         firstPassGenerated = true;
       } else {
-        log.warn('Venice first-response model returned invalid structured data; using reviewed fallback guidance');
+        log.warn('Venice first-response model returned invalid structured data; using reviewed fallback guidance', {
+          model: firstModel,
+          ...(typeof response.content === 'string'
+            ? getStructuredOutputShape(response.content)
+            : { format: typeof response.content }),
+        });
       }
     } catch (error) {
       log.warn('Venice first-response generation failed; using reviewed fallback guidance', {
@@ -849,6 +881,7 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
         log.warn('Venice specialist model returned invalid structured data; keeping the previous safe response', {
           model: stage.model,
           stage: stage.image ? 'vision' : stage.search ? 'research' : 'specialist',
+          ...getStructuredOutputShape(response.content),
         });
         continue;
       }

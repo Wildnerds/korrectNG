@@ -244,11 +244,11 @@ describe('generateFisseResponse', () => {
         data: {
           choices: [{
             message: {
-              content: JSON.stringify({
+              content: `\`\`\`json\n${JSON.stringify({
                 message: 'The photo appears to show a damaged vent, but it does not confirm the cause.^1^',
                 relevantStepIndexes: [0],
                 clarifyingQuestion: null,
-              }),
+              })}\n\`\`\``,
             },
           }],
           venice_parameters: {
@@ -384,6 +384,55 @@ describe('generateFisseResponse', () => {
       })
     );
     expect(JSON.stringify(warn.mock.calls)).not.toContain('test-venice-key');
+  });
+
+  it('logs only the response shape when the vision model returns invalid structured data', async () => {
+    const warn = jest.spyOn(log, 'warn').mockImplementation(() => {});
+    post
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: { content: JSON.stringify(firstPassResponse(false)) },
+          }],
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                message: 'The photo appears to show visible vehicle damage.',
+                clarifyingQuestion: null,
+              }),
+            },
+          }],
+        },
+      } as never);
+
+    const result = await generateFisseResponse({
+      problem: 'Please inspect this damaged car',
+      symptoms: '',
+      userMessage: '',
+      category: 'Vehicle issue',
+      intent: 'repair',
+      diyPossible: false,
+      approvedSteps: [],
+      history: [],
+      imageDataUrl: 'data:image/jpeg;base64,/9j/2Q==',
+    });
+
+    expect(result?.imageAnalyzed).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      'Venice specialist model returned invalid structured data; keeping the previous safe response',
+      expect.objectContaining({
+        stage: 'vision',
+        format: 'json_object',
+        keys: ['message', 'clarifyingQuestion'],
+        messageType: 'string',
+        relevantStepIndexesType: 'undefined',
+      })
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('visible vehicle damage');
   });
 
   it('does not make a Venice request when the API key is missing', async () => {
