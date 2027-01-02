@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { generateFisseResponse } from '../../services/fisseAdvisor';
+import { log } from '../../utils/logger';
 
 const originalEnv = {
   apiKey: process.env.VENICE_API_KEY,
@@ -38,7 +39,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  post.mockRestore();
+  jest.restoreAllMocks();
 });
 
 afterAll(() => {
@@ -339,6 +340,15 @@ describe('generateFisseResponse', () => {
   });
 
   it('marks an image uninspected when the vision request fails', async () => {
+    const warn = jest.spyOn(log, 'warn').mockImplementation(() => {});
+    const providerError = Object.assign(new Error('Request failed'), {
+      isAxiosError: true,
+      response: {
+        status: 401,
+        data: { error: { code: 'invalid_api_key', message: 'Invalid API key' } },
+      },
+      code: 'ERR_BAD_REQUEST',
+    });
     post
       .mockResolvedValueOnce({
         data: {
@@ -347,7 +357,7 @@ describe('generateFisseResponse', () => {
           }],
         },
       } as never)
-      .mockRejectedValueOnce(new Error('Vision model unavailable'));
+      .mockRejectedValueOnce(providerError);
 
     const result = await generateFisseResponse({
       problem: 'My AC is not cooling',
@@ -363,6 +373,17 @@ describe('generateFisseResponse', () => {
 
     expect(result?.imageAnalyzed).toBe(false);
     expect(result?.solutions).toEqual([approvedSteps[1]]);
+    expect(warn).toHaveBeenCalledWith(
+      'Venice specialist response generation failed; keeping the previous safe response',
+      expect.objectContaining({
+        model: 'test-specialist-model',
+        stage: 'vision',
+        status: 401,
+        code: 'invalid_api_key',
+        message: 'Invalid API key',
+      })
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('test-venice-key');
   });
 
   it('does not make a Venice request when the API key is missing', async () => {

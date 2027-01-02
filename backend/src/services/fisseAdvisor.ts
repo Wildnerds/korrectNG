@@ -550,6 +550,35 @@ function getCompletionUrl() {
   return `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
 }
 
+function getVeniceFailureDetails(error: unknown) {
+  if (!axios.isAxiosError(error)) {
+    return { message: error instanceof Error ? cleanText(error.message, 300) : 'Unknown Venice request error' };
+  }
+
+  const responseData = error.response?.data as
+    | { error?: string | { message?: unknown; code?: unknown }; message?: unknown }
+    | undefined;
+  const providerError = responseData?.error;
+  const providerMessage =
+    typeof providerError === 'string'
+      ? providerError
+      : providerError && typeof providerError.message === 'string'
+        ? providerError.message
+        : typeof responseData?.message === 'string'
+          ? responseData.message
+          : undefined;
+  const providerCode =
+    providerError && typeof providerError === 'object' && typeof providerError.code === 'string'
+      ? providerError.code
+      : undefined;
+
+  return {
+    status: error.response?.status,
+    code: providerCode || error.code,
+    message: providerMessage ? cleanText(providerMessage, 300) : undefined,
+  };
+}
+
 async function requestCompletion(
   apiKey: string,
   completionUrl: string,
@@ -714,7 +743,8 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
       }
     } catch (error) {
       log.warn('Venice first-response generation failed; using reviewed fallback guidance', {
-        status: axios.isAxiosError(error) ? error.response?.status : undefined,
+        model: firstModel,
+        ...getVeniceFailureDetails(error),
       });
     }
   } else {
@@ -806,21 +836,29 @@ export async function generateFisseResponse(input: FisseAdvisorInput): Promise<F
         { maxTokens: 650, enableWebSearch: stage.search }
       );
       if (typeof response.content !== 'string') {
-        log.warn('Venice specialist model returned no structured Fisse response; keeping the previous safe response');
+        log.warn('Venice specialist model returned no structured Fisse response; keeping the previous safe response', {
+          model: stage.model,
+          stage: stage.image ? 'vision' : stage.search ? 'research' : 'specialist',
+        });
         continue;
       }
 
       const availableSources = response.sources.length ? response.sources : currentResult.sources;
       const enhanced = parseAdvisorResponse(response.content, input.approvedSteps, availableSources);
       if (!enhanced) {
-        log.warn('Venice specialist model returned invalid structured data; keeping the previous safe response');
+        log.warn('Venice specialist model returned invalid structured data; keeping the previous safe response', {
+          model: stage.model,
+          stage: stage.image ? 'vision' : stage.search ? 'research' : 'specialist',
+        });
         continue;
       }
       currentResult = enhanced;
       if (stage.image) currentResult.imageAnalyzed = true;
     } catch (error) {
       log.warn('Venice specialist response generation failed; keeping the previous safe response', {
-        status: axios.isAxiosError(error) ? error.response?.status : undefined,
+        model: stage.model,
+        stage: stage.image ? 'vision' : stage.search ? 'research' : 'specialist',
+        ...getVeniceFailureDetails(error),
       });
     }
   }
